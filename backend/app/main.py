@@ -1,0 +1,97 @@
+import os
+from contextlib import asynccontextmanager
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from alembic.config import Config
+from alembic import command
+from app.core.config import settings
+from app.core.database import SessionLocal
+from app.core.security import get_password_hash
+from app.models.user import User
+from app.models.invoice import (
+    Invoice,
+    InvoiceLineItem,
+    InvoiceTax,
+    InvoiceValidationIssue,
+    InvoiceCorrectionHistory,
+)
+from app.services.demo_data import seed_demo_invoices
+from app.api.auth import router as auth_router
+from app.api.invoices import router as invoices_router
+from app.api.analytics import router as analytics_router
+from app.api.reports import router as reports_router
+
+os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
+
+def run_db_migrations():
+    """Runs Alembic database migrations safely without using create_all."""
+    alembic_ini_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "alembic.ini")
+    if os.path.exists(alembic_ini_path):
+        try:
+            cfg = Config(alembic_ini_path)
+            command.upgrade(cfg, "head")
+        except Exception as e:
+            print(f"Alembic migration notice: {e}")
+
+run_db_migrations()
+
+def init_demo_user():
+    """Initializes the isolated interactive demo user with sample data."""
+    db = SessionLocal()
+    try:
+        demo_user = db.query(User).filter(User.email == "demo@hisab.app").first()
+        if not demo_user:
+            demo_user = User(
+                email="demo@hisab.app",
+                hashed_password=get_password_hash("demo12345"),
+                full_name="Demo Business Owner",
+                business_name="Hisab Enterprise Store",
+            )
+            db.add(demo_user)
+            db.commit()
+            db.refresh(demo_user)
+        # Ensure demo user has isolated demo invoices for interactive demonstration
+        seed_demo_invoices(db, demo_user.id)
+    except Exception:
+        pass
+    finally:
+        db.close()
+
+init_demo_user()
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    run_db_migrations()
+    init_demo_user()
+    yield
+
+app = FastAPI(
+    title=settings.PROJECT_NAME,
+    lifespan=lifespan,
+    docs_url="/docs",
+    redoc_url="/redoc",
+)
+
+# Configure CORS
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.BACKEND_CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Mount Routers
+app.include_router(auth_router, prefix=settings.API_V1_STR)
+app.include_router(invoices_router, prefix=settings.API_V1_STR)
+app.include_router(analytics_router, prefix=settings.API_V1_STR)
+app.include_router(reports_router, prefix=settings.API_V1_STR)
+
+@app.get("/")
+def root():
+    return {
+        "app": "HISAB — Intelligent Invoice Extraction & Verification System",
+        "tagline": "Paper in. Hisab sorted.",
+        "status": "online",
+        "version": "1.0.0",
+    }
