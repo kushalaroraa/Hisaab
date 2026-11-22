@@ -24,8 +24,10 @@ from app.models.invoice import (
 # access to the values within the .ini file in use.
 config = context.config
 
-# Overwrite sqlalchemy.url with the app's DATABASE_URL
-config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
+# Respect explicitly supplied sqlalchemy.url from Alembic config/test runner;
+# fallback to application settings.DATABASE_URL only when not explicitly configured.
+if not config.get_main_option("sqlalchemy.url"):
+    config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
 
 # Interpret the config file for Python logging.
 if config.config_file_name is not None:

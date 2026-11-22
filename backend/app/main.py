@@ -1,7 +1,8 @@
 import os
+import logging
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, status
-from fastapi.responses import RedirectResponse
+from fastapi import FastAPI, Request, status
+from fastapi.responses import RedirectResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from alembic.config import Config
 from alembic import command
@@ -22,19 +23,27 @@ from app.api.invoices import router as invoices_router
 from app.api.analytics import router as analytics_router
 from app.api.reports import router as reports_router
 
+logger = logging.getLogger("hisab.api")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+
 os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
 
 def run_db_migrations():
-    """Runs Alembic database migrations safely without using create_all."""
+    """Runs Alembic database migrations. Fails application startup if migrations fail."""
     alembic_ini_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "alembic.ini")
-    if os.path.exists(alembic_ini_path):
-        try:
-            cfg = Config(alembic_ini_path)
-            command.upgrade(cfg, "head")
-        except Exception as e:
-            print(f"Alembic migration notice: {e}")
-
-run_db_migrations()
+    if not os.path.exists(alembic_ini_path):
+        logger.error(f"FATAL: alembic.ini not found at {alembic_ini_path}")
+        raise RuntimeError(f"Alembic configuration missing at {alembic_ini_path}")
+    try:
+        cfg = Config(alembic_ini_path)
+        if not cfg.get_main_option("sqlalchemy.url"):
+            cfg.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
+        logger.info("Executing database migrations with Alembic...")
+        command.upgrade(cfg, "head")
+        logger.info("Database migrations applied successfully.")
+    except Exception as e:
+        logger.error(f"FATAL: Database migration failed: {e}", exc_info=True)
+        raise RuntimeError(f"Database migration failed: {e}") from e
 
 def init_demo_user():
     """Initializes the isolated interactive demo user with sample data."""
@@ -51,19 +60,18 @@ def init_demo_user():
             db.add(demo_user)
             db.commit()
             db.refresh(demo_user)
-        # Ensure demo user has isolated demo invoices for interactive demonstration
         seed_demo_invoices(db, demo_user.id)
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning(f"Demo user initialization notice: {e}")
     finally:
         db.close()
 
+# Run migrations at startup
+run_db_migrations()
 init_demo_user()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    run_db_migrations()
-    init_demo_user()
     yield
 
 app = FastAPI(
@@ -73,13 +81,23 @@ app = FastAPI(
     redoc_url="/redoc",
 )
 
-# Configure CORS
+# Global exception handler ensures 500 errors pass through CORSMiddleware
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    logger.error(f"Unhandled server error on {request.method} {request.url.path}: {exc}", exc_info=True)
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "An internal server error occurred. Please try again shortly."},
+    )
+
+# Configure CORS with explicit allowed origins, methods, and headers
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.BACKEND_CORS_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
+    allow_headers=["Authorization", "Content-Type", "Accept", "Origin", "X-Requested-With"],
+    expose_headers=["*"],
 )
 
 # Mount Routers

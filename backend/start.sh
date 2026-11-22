@@ -3,9 +3,9 @@ set -e
 
 echo "=== Starting Hisaab Backend Service ==="
 
-# Execute database migrations
+# Execute database migrations (fail fast if migration fails)
 echo "Applying database migrations with Alembic..."
-alembic upgrade head || echo "Alembic notice: migrations applied or already up-to-date."
+alembic upgrade head
 
 # Start production uvicorn server
 echo "Starting Uvicorn server on port ${PORT:-8000}..."

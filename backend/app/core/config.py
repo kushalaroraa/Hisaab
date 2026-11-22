@@ -5,11 +5,11 @@ from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_CORS_ORIGINS = [
+    "https://hisaab-mu-seven.vercel.app",
     "http://localhost:5173",
     "http://127.0.0.1:5173",
     "http://localhost:3000",
     "http://127.0.0.1:3000",
-    "*",
 ]
 
 DEFAULT_SQLITE_URL = f"sqlite:///{os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), 'hisab.db')}"
@@ -46,7 +46,7 @@ class Settings(BaseSettings):
 
         # If already a list/tuple/set
         if isinstance(v, (list, tuple, set)):
-            clean = [str(item).strip() for item in v if str(item).strip()]
+            clean = [str(item).strip().strip("'\"").rstrip("/") for item in v if str(item).strip()]
             return clean if clean else DEFAULT_CORS_ORIGINS
 
         # If a string from environment variable
@@ -60,14 +60,14 @@ class Settings(BaseSettings):
                 try:
                     parsed = json.loads(v_trimmed)
                     if isinstance(parsed, list):
-                        clean = [str(item).strip() for item in parsed if str(item).strip()]
+                        clean = [str(item).strip().strip("'\"").rstrip("/") for item in parsed if str(item).strip()]
                         return clean if clean else DEFAULT_CORS_ORIGINS
                 except Exception:
                     # Strip outer brackets and quotes if malformed JSON or Python-style list: ['...']
                     v_trimmed = v_trimmed.strip("[]").replace("'", "").replace('"', "")
 
-            # Split comma-separated string
-            items = [item.strip().strip("'\"") for item in v_trimmed.split(",") if item.strip().strip("'\"")]
+            # Split comma-separated string and normalize trailing slashes
+            items = [item.strip().strip("'\"").rstrip("/") for item in v_trimmed.split(",") if item.strip().strip("'\"")]
             return items if items else DEFAULT_CORS_ORIGINS
 
         return DEFAULT_CORS_ORIGINS
