@@ -1,0 +1,29 @@
+services:
+  # Hisaab FastAPI Backend Web Service
+  - type: web
+    name: hisaab-backend
+    runtime: python
+    region: oregon
+    plan: free
+    rootDir: backend
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: ./start.sh
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.4
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: hisaab-db
+          property: connectionString
+      - key: BACKEND_CORS_ORIGINS
+        value: "https://*.vercel.app,http://localhost:5173,*"
+
+databases:
+  # Managed PostgreSQL for Hisaab
+  - name: hisaab-db
+    region: oregon
+    plan: free
+    databaseName: hisaab
+    user: hisaab_user

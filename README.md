@@ -1,4 +1,4 @@
-# HISAB — Intelligent Invoice Extraction & Verification System
+# HISAAB — Intelligent Invoice Extraction & Verification System
 
 > **"Paper in. Hisab sorted."**
 

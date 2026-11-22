@@ -1,50 +1,47 @@
 import React from 'react';
 
 interface LogoProps {
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
   src?: string;
   alt?: string;
   className?: string;
 }
 
 const sizeClasses = {
-  sm: 'w-7 h-7 text-xs rounded-lg',
-  md: 'w-10 h-10 text-lg rounded-xl',
-  lg: 'w-12 h-12 text-2xl rounded-2xl',
-};
-
-const imgSizes = {
-  sm: 'h-7 w-auto',
-  md: 'h-10 w-auto',
-  lg: 'h-12 w-auto',
+  sm: 'w-8 h-8 rounded-lg',
+  md: 'w-10 h-10 rounded-xl',
+  lg: 'w-14 h-14 rounded-2xl',
+  xl: 'w-20 h-20 rounded-2xl',
 };
 
 /**
- * Configurable Logo component for Hisaab.
- * Easily swaps to an uploaded image asset via the `src` prop.
+ * Official Logo component for Hisaab.
+ * Renders the uploaded Hisaab logo asset with subtle border and rounded styling.
  */
 export const Logo: React.FC<LogoProps> = ({
   size = 'md',
-  src,
+  src = '/logo.png',
   alt = 'Hisaab',
   className = '',
 }) => {
-  if (src) {
-    return (
+  return (
+    <div
+      className={`inline-flex items-center justify-center overflow-hidden bg-white border border-slate-200/80 shadow-xs select-none ${sizeClasses[size]} ${className}`}
+    >
       <img
         src={src}
         alt={alt}
-        className={`${imgSizes[size]} object-contain ${className}`}
+        className="w-full h-full object-contain p-0.5"
+        onError={(e) => {
+          // Graceful fallback if image is unreachable
+          const target = e.currentTarget;
+          target.style.display = 'none';
+          if (target.parentElement) {
+            target.parentElement.classList.add('bg-emerald-600', 'text-white', 'font-black');
+            target.parentElement.innerText = 'H';
+          }
+        }}
       />
-    );
-  }
-
-  return (
-    <div
-      className={`${sizeClasses[size]} bg-emerald-600 text-white font-extrabold flex items-center justify-center shadow-xs select-none ${className}`}
-      aria-label="Hisaab Logo"
-    >
-      H
     </div>
   );
 };
