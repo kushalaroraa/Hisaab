@@ -12,7 +12,16 @@ class VerificationEngine:
         has_math_discrepancy = False
         is_incomplete = False
 
-        # 1. Mandatory Field Checks
+        # 1. OCR Failure & Mandatory Field Checks
+        if data.get("extraction_status") == "OCR_FAILED":
+            is_incomplete = True
+            issues.append({
+                "severity": "ERROR",
+                "issue_type": "OCR_EXTRACTION_FAILED",
+                "field_name": None,
+                "message": "Automated OCR extraction failed on this document. Manual data entry and review required.",
+            })
+
         if not data.get("invoice_number"):
             is_incomplete = True
             issues.append({

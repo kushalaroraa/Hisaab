@@ -38,6 +38,24 @@ def test_cors_options_preflight_login():
     assert response.headers.get("access-control-allow-origin") == PRODUCTION_ORIGIN
     assert response.headers.get("access-control-allow-credentials") == "true"
 
+def test_cors_options_preflight_upload_with_cache_and_pragma_headers():
+    """Verify OPTIONS preflight on /api/invoices/upload succeeds with cache-control and pragma headers."""
+    response = client.options(
+        "/api/invoices/upload",
+        headers={
+            "Origin": PRODUCTION_ORIGIN,
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization,content-type,cache-control,pragma",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers.get("access-control-allow-origin") == PRODUCTION_ORIGIN
+    assert response.headers.get("access-control-allow-credentials") == "true"
+    allowed_headers = response.headers.get("access-control-allow-headers", "").lower()
+    assert "cache-control" in allowed_headers
+    assert "pragma" in allowed_headers
+    assert "authorization" in allowed_headers
+
 def test_cors_options_disallowed_origin():
     """Verify unauthorized origins are not granted access-control-allow-origin."""
     response = client.options(

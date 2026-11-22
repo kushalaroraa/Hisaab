@@ -1,9 +1,12 @@
 import os
 import re
 import cv2
+import logging
 import numpy as np
 import fitz  # PyMuPDF
 from typing import Dict, Any, List, Optional
+
+logger = logging.getLogger("hisab.ocr")
 
 class OCRExtractionPipeline:
     def __init__(self):
@@ -40,12 +43,24 @@ class OCRExtractionPipeline:
 
     def preprocess_image(self, image_path: str) -> Optional[np.ndarray]:
         """
-        Applies robust image decoding, alpha channel composite over white background,
-        grayscale conversion, CLAHE contrast enhancement, and noise reduction.
+        Applies robust image decoding, aspect-ratio preserving downscaling for
+        excessively large images (>2000px) to prevent memory exhaustion,
+        and alpha channel composite over white background for transparent images.
+        Does not apply to PDFs.
         """
         img = self.read_image_safely(image_path)
         if img is None:
             return None
+
+        # Downscale excessively large raster images while strictly preserving aspect ratio
+        # Clamped to 2000px maximum dimension to protect memory bounds without degrading OCR legibility
+        h, w = img.shape[:2]
+        max_dim = max(h, w)
+        if max_dim > 2000:
+            scale = 2000.0 / float(max_dim)
+            new_w = max(1, int(round(w * scale)))
+            new_h = max(1, int(round(h * scale)))
+            img = cv2.resize(img, (new_w, new_h), interpolation=cv2.INTER_AREA)
 
         # Handle 4-channel RGBA / BGRA images (e.g. transparent PNGs)
         if len(img.shape) == 3 and img.shape[2] == 4:
@@ -126,6 +141,8 @@ class OCRExtractionPipeline:
         raw_ocr_boxes: List[Dict[str, Any]] = []
         page_count = 1
         confidence_scores: List[float] = []
+        ocr_failed = False
+        ocr_error_message = None
         is_pdf = (mime_type == "application/pdf") or file_path.lower().endswith(".pdf")
 
         if is_pdf:
@@ -146,30 +163,42 @@ class OCRExtractionPipeline:
                 # If scanned PDF (no extractable digital text layer), render pages to images & run OCR
                 if not pdf_has_text and self.ocr_engine:
                     for page in doc:
-                        pix = page.get_pixmap(dpi=150)
-                        img_np = np.frombuffer(pix.samples, dtype=np.uint8).reshape((pix.h, pix.w, pix.n))
-                        if pix.n == 4:
-                            img_np = cv2.cvtColor(img_np, cv2.COLOR_BGRA2BGR)
-                        ocr_res, _ = self.ocr_engine(img_np)
-                        p_lines, p_boxes, p_conf = self._group_ocr_blocks_into_lines(ocr_res)
-                        text_lines.extend(p_lines)
-                        raw_ocr_boxes.extend(p_boxes)
-                        confidence_scores.append(p_conf)
+                        try:
+                            pix = page.get_pixmap(dpi=150)
+                            img_np = np.frombuffer(pix.samples, dtype=np.uint8).reshape((pix.h, pix.w, pix.n))
+                            if pix.n == 4:
+                                img_np = cv2.cvtColor(img_np, cv2.COLOR_BGRA2BGR)
+                            ocr_res, _ = self.ocr_engine(img_np)
+                            p_lines, p_boxes, p_conf = self._group_ocr_blocks_into_lines(ocr_res)
+                            text_lines.extend(p_lines)
+                            raw_ocr_boxes.extend(p_boxes)
+                            confidence_scores.append(p_conf)
+                        except Exception as e:
+                            logger.error(f"RapidOCR page extraction failed on PDF {file_path}: {e}", exc_info=True)
+                            ocr_failed = True
+                            ocr_error_message = str(e)
 
                 doc.close()
-            except Exception:
-                pass
+            except Exception as e:
+                logger.error(f"PDF document reading error on {file_path}: {e}", exc_info=True)
+                ocr_failed = True
+                ocr_error_message = str(e)
         else:
             # Raster Image (PNG, JPG, JPEG, WEBP)
             page_count = 1
             preprocessed = self.preprocess_image(file_path)
             if self.ocr_engine:
-                ocr_input = preprocessed if preprocessed is not None else file_path
-                ocr_res, _ = self.ocr_engine(ocr_input)
-                img_lines, img_boxes, img_conf = self._group_ocr_blocks_into_lines(ocr_res)
-                text_lines = img_lines
-                raw_ocr_boxes = img_boxes
-                confidence_scores.append(img_conf)
+                try:
+                    ocr_input = preprocessed if preprocessed is not None else file_path
+                    ocr_res, _ = self.ocr_engine(ocr_input)
+                    img_lines, img_boxes, img_conf = self._group_ocr_blocks_into_lines(ocr_res)
+                    text_lines = img_lines
+                    raw_ocr_boxes = img_boxes
+                    confidence_scores.append(img_conf)
+                except Exception as e:
+                    logger.error(f"RapidOCR raster extraction failed on image {file_path}: {e}", exc_info=True)
+                    ocr_failed = True
+                    ocr_error_message = str(e)
 
             # Fallback if OCR engine unavailable
             if not text_lines:
@@ -331,14 +360,18 @@ class OCRExtractionPipeline:
         # 8. Vendor Name Extraction
         vendor_name = self._extract_vendor_name(text_lines)
 
-        # 9. Confidence Calculation
-        mean_conf = (sum(confidence_scores) / len(confidence_scores)) if confidence_scores else 0.85
-        if invoice_number and invoice_date and vendor_name and grand_total > 0:
-            overall_confidence = max(mean_conf, 0.94)
-        elif grand_total > 0 or invoice_number:
-            overall_confidence = max(mean_conf, 0.85)
+        # 9. Truthful Extraction Status & Confidence Calculation
+        if ocr_failed or (not text_lines and not is_pdf):
+            extraction_status = "OCR_FAILED"
+            overall_confidence = 0.0
+        elif not invoice_number or grand_total <= 0 or not vendor_name:
+            extraction_status = "PARTIAL_EXTRACTION"
+            mean_conf = (sum(confidence_scores) / len(confidence_scores)) if confidence_scores else 0.50
+            overall_confidence = min(mean_conf, 0.70)
         else:
-            overall_confidence = 0.70
+            extraction_status = "SUCCESS"
+            mean_conf = (sum(confidence_scores) / len(confidence_scores)) if confidence_scores else 0.85
+            overall_confidence = max(mean_conf, 0.94)
 
         taxes = []
         if cgst_amount > 0:
@@ -371,6 +404,8 @@ class OCRExtractionPipeline:
             "line_items": line_items,
             "taxes": taxes,
             "raw_text": full_text,
+            "extraction_status": extraction_status,
+            "ocr_error": ocr_error_message,
         }
 
     def _extract_vendor_name(self, text_lines: List[str]) -> Optional[str]:

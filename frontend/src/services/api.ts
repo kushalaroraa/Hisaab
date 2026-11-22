@@ -51,12 +51,7 @@ export const invoiceApi = {
   upload: async (file: File): Promise<Invoice> => {
     const formData = new FormData();
     formData.append('file', file);
-    // Explicitly set Content-Type to undefined so Axios and the browser compute multipart boundary
-    const response = await apiClient.post('/invoices/upload', formData, {
-      headers: {
-        'Content-Type': undefined,
-      },
-    });
+    const response = await apiClient.post('/invoices/upload', formData);
     return response.data;
   },
   update: async (id: string, invoiceData: Partial<Invoice>): Promise<Invoice> => {

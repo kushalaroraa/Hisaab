@@ -1,10 +1,13 @@
 import os
 import json
+import logging
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import or_, desc, asc
+
+logger = logging.getLogger("hisab.invoices")
 from app.api.deps import get_db, get_current_user
 from app.models.user import User
 from app.models.invoice import (
@@ -62,158 +65,173 @@ async def upload_invoice(
             detail="Unsupported file format. Please upload a PDF, PNG, JPG, or WEBP document.",
         )
 
-    # 1. Save file to disk
-    stored_path, original_filename, file_size, file_hash = await storage_service.save_upload_file(file)
+    stored_path = None
+    try:
+        # 1. Save file to disk
+        stored_path, original_filename, file_size, file_hash = await storage_service.save_upload_file(file)
 
-    # Validate non-empty file
-    if file_size == 0:
-        if os.path.exists(stored_path):
-            os.remove(stored_path)
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="The uploaded file is empty. Please upload a valid invoice document.",
-        )
+        # Validate non-empty file
+        if file_size == 0:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="The uploaded file is empty. Please upload a valid invoice document.",
+            )
 
-    # Validate file integrity and readability
-    is_pdf = (ext == ".pdf") or (content_type == "application/pdf")
-    if is_pdf:
-        try:
-            import fitz
-            test_doc = fitz.open(stored_path)
-            if len(test_doc) == 0:
+        # Validate file integrity and readability
+        is_pdf = (ext == ".pdf") or (content_type == "application/pdf")
+        if is_pdf:
+            try:
+                import fitz
+                test_doc = fitz.open(stored_path)
+                if len(test_doc) == 0:
+                    test_doc.close()
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail="The uploaded PDF document contains no pages.",
+                    )
                 test_doc.close()
-                if os.path.exists(stored_path):
-                    os.remove(stored_path)
+            except HTTPException:
+                raise
+            except Exception:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="The uploaded PDF document contains no pages.",
+                    detail="The uploaded PDF document is corrupted and cannot be read.",
                 )
-            test_doc.close()
-        except HTTPException:
-            raise
-        except Exception:
-            if os.path.exists(stored_path):
-                os.remove(stored_path)
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="The uploaded PDF document is corrupted and cannot be read.",
+        else:
+            img = ocr_pipeline.read_image_safely(stored_path)
+            if img is None:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="The uploaded image file is corrupted or unreadable.",
+                )
+
+        # 2. Run OCR & Extraction Pipeline
+        extracted_data = ocr_pipeline.extract_document(stored_path, file.content_type)
+
+        # 3. Run Mathematical Verification Engine
+        verification_results = verification_engine.verify_invoice(extracted_data)
+
+        # 4. Multi-Signal Duplicate Detection
+        is_dup, dup_id, dup_reason = duplicate_detector.check_duplicate(
+            db=db,
+            user_id=current_user.id,
+            file_hash=file_hash,
+            vendor_name=extracted_data.get("vendor_name"),
+            vendor_gstin=extracted_data.get("vendor_gstin"),
+            invoice_number=extracted_data.get("invoice_number"),
+            invoice_date=extracted_data.get("invoice_date"),
+            grand_total=extracted_data.get("grand_total"),
+        )
+
+        # Serialize raw extracted data to preserve original OCR values
+        raw_json = json.dumps(extracted_data, default=str)
+
+        # 5. Create Invoice Record
+        invoice = Invoice(
+            user_id=current_user.id,
+            invoice_number=extracted_data.get("invoice_number"),
+            invoice_date=extracted_data.get("invoice_date"),
+            due_date=extracted_data.get("due_date"),
+            currency=extracted_data.get("currency") or "INR",
+            vendor_name=extracted_data.get("vendor_name"),
+            vendor_address=extracted_data.get("vendor_address"),
+            vendor_gstin=extracted_data.get("vendor_gstin"),
+            vendor_phone=extracted_data.get("vendor_phone"),
+            vendor_email=extracted_data.get("vendor_email"),
+            customer_gstin=extracted_data.get("customer_gstin"),
+            subtotal=extracted_data.get("subtotal") or 0.0,
+            discount_amount=extracted_data.get("discount_amount") or 0.0,
+            taxable_amount=extracted_data.get("taxable_amount") or 0.0,
+            cgst_amount=extracted_data.get("cgst_amount") or 0.0,
+            sgst_amount=extracted_data.get("sgst_amount") or 0.0,
+            igst_amount=extracted_data.get("igst_amount") or 0.0,
+            round_off=extracted_data.get("round_off") or 0.0,
+            grand_total=extracted_data.get("grand_total") or 0.0,
+            processing_status="COMPLETED",
+            calculation_status=verification_results["calculation_status"],
+            review_status="PENDING_REVIEW",
+            overall_confidence=extracted_data.get("overall_confidence", 0.85),
+            is_demo=False,
+            is_duplicate=is_dup,
+            duplicate_of_id=dup_id,
+            duplicate_reason=dup_reason,
+            raw_extracted_data=raw_json,
+            has_user_corrections=False,
+            original_filename=original_filename,
+            stored_path=stored_path,
+            mime_type=file.content_type,
+            page_count=extracted_data.get("page_count", 1),
+            file_hash=file_hash,
+        )
+        db.add(invoice)
+        db.flush()
+
+        # Add Line Items
+        for idx, item in enumerate(extracted_data.get("line_items", [])):
+            li = InvoiceLineItem(
+                invoice_id=invoice.id,
+                item_name=item.get("item_name", "Item"),
+                hsn_code=item.get("hsn_code"),
+                quantity=item.get("quantity", 1.0),
+                unit_price=item.get("unit_price", 0.0),
+                discount=item.get("discount", 0.0),
+                tax_rate=item.get("tax_rate", 18.0),
+                tax_amount=item.get("tax_amount", 0.0),
+                line_total=item.get("line_total", 0.0),
+                confidence=item.get("confidence", 0.90),
+                order_index=idx,
             )
-    else:
-        img = ocr_pipeline.read_image_safely(stored_path)
-        if img is None:
-            if os.path.exists(stored_path):
-                os.remove(stored_path)
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="The uploaded image file is corrupted or unreadable.",
+            db.add(li)
+
+        # Add Taxes
+        for tax in extracted_data.get("taxes", []):
+            t = InvoiceTax(
+                invoice_id=invoice.id,
+                tax_type=tax.get("tax_type", "GST"),
+                rate=tax.get("rate"),
+                taxable_amount=tax.get("taxable_amount"),
+                tax_amount=tax.get("tax_amount", 0.0),
             )
+            db.add(t)
 
-    # 2. Run OCR & Extraction Pipeline
-    extracted_data = ocr_pipeline.extract_document(stored_path, file.content_type)
+        # Add Validation Issues
+        for issue in verification_results["issues"]:
+            vi = InvoiceValidationIssue(
+                invoice_id=invoice.id,
+                severity=issue["severity"],
+                issue_type=issue["issue_type"],
+                field_name=issue.get("field_name"),
+                line_item_index=issue.get("line_item_index"),
+                message=issue["message"],
+                extracted_value=issue.get("extracted_value"),
+                expected_value=issue.get("expected_value"),
+            )
+            db.add(vi)
 
-    # 3. Run Mathematical Verification Engine
-    verification_results = verification_engine.verify_invoice(extracted_data)
-
-    # 4. Multi-Signal Duplicate Detection
-    is_dup, dup_id, dup_reason = duplicate_detector.check_duplicate(
-        db=db,
-        user_id=current_user.id,
-        file_hash=file_hash,
-        vendor_name=extracted_data.get("vendor_name"),
-        vendor_gstin=extracted_data.get("vendor_gstin"),
-        invoice_number=extracted_data.get("invoice_number"),
-        invoice_date=extracted_data.get("invoice_date"),
-        grand_total=extracted_data.get("grand_total"),
-    )
-
-    # Serialize raw extracted data to preserve original OCR values
-    raw_json = json.dumps(extracted_data, default=str)
-
-    # 5. Create Invoice Record
-    invoice = Invoice(
-        user_id=current_user.id,
-        invoice_number=extracted_data.get("invoice_number"),
-        invoice_date=extracted_data.get("invoice_date"),
-        due_date=extracted_data.get("due_date"),
-        currency=extracted_data.get("currency") or "INR",
-        vendor_name=extracted_data.get("vendor_name"),
-        vendor_address=extracted_data.get("vendor_address"),
-        vendor_gstin=extracted_data.get("vendor_gstin"),
-        vendor_phone=extracted_data.get("vendor_phone"),
-        vendor_email=extracted_data.get("vendor_email"),
-        customer_gstin=extracted_data.get("customer_gstin"),
-        subtotal=extracted_data.get("subtotal") or 0.0,
-        discount_amount=extracted_data.get("discount_amount") or 0.0,
-        taxable_amount=extracted_data.get("taxable_amount") or 0.0,
-        cgst_amount=extracted_data.get("cgst_amount") or 0.0,
-        sgst_amount=extracted_data.get("sgst_amount") or 0.0,
-        igst_amount=extracted_data.get("igst_amount") or 0.0,
-        round_off=extracted_data.get("round_off") or 0.0,
-        grand_total=extracted_data.get("grand_total") or 0.0,
-        processing_status="COMPLETED",
-        calculation_status=verification_results["calculation_status"],
-        review_status="PENDING_REVIEW",
-        overall_confidence=extracted_data.get("overall_confidence", 0.85),
-        is_demo=False,
-        is_duplicate=is_dup,
-        duplicate_of_id=dup_id,
-        duplicate_reason=dup_reason,
-        raw_extracted_data=raw_json,
-        has_user_corrections=False,
-        original_filename=original_filename,
-        stored_path=stored_path,
-        mime_type=file.content_type,
-        page_count=extracted_data.get("page_count", 1),
-        file_hash=file_hash,
-    )
-    db.add(invoice)
-    db.flush()
-
-    # Add Line Items
-    for idx, item in enumerate(extracted_data.get("line_items", [])):
-        li = InvoiceLineItem(
-            invoice_id=invoice.id,
-            item_name=item.get("item_name", "Item"),
-            hsn_code=item.get("hsn_code"),
-            quantity=item.get("quantity", 1.0),
-            unit_price=item.get("unit_price", 0.0),
-            discount=item.get("discount", 0.0),
-            tax_rate=item.get("tax_rate", 18.0),
-            tax_amount=item.get("tax_amount", 0.0),
-            line_total=item.get("line_total", 0.0),
-            confidence=item.get("confidence", 0.90),
-            order_index=idx,
-        )
-        db.add(li)
-
-    # Add Taxes
-    for tax in extracted_data.get("taxes", []):
-        t = InvoiceTax(
-            invoice_id=invoice.id,
-            tax_type=tax.get("tax_type", "GST"),
-            rate=tax.get("rate"),
-            taxable_amount=tax.get("taxable_amount"),
-            tax_amount=tax.get("tax_amount", 0.0),
-        )
-        db.add(t)
-
-    # Add Validation Issues
-    for issue in verification_results["issues"]:
-        vi = InvoiceValidationIssue(
-            invoice_id=invoice.id,
-            severity=issue["severity"],
-            issue_type=issue["issue_type"],
-            field_name=issue.get("field_name"),
-            line_item_index=issue.get("line_item_index"),
-            message=issue["message"],
-            extracted_value=issue.get("extracted_value"),
-            expected_value=issue.get("expected_value"),
-        )
-        db.add(vi)
-
-    db.commit()
-    db.refresh(invoice)
-    return invoice
+        db.commit()
+        db.refresh(invoice)
+        return invoice
+    except HTTPException:
+        # Always remove temporary saved file on client HTTP errors to prevent orphaned files
+        if stored_path and os.path.exists(stored_path):
+            try:
+                os.remove(stored_path)
+            except OSError:
+                pass
+        raise
+    except Exception as e:
+        logger.error(f"Unexpected error during invoice upload processing: {e}", exc_info=True)
+        # Always remove temporary saved file on unexpected failures
+        if stored_path and os.path.exists(stored_path):
+            try:
+                os.remove(stored_path)
+            except OSError:
+                pass
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to process and store invoice document due to an internal server error.",
+        ) from e
 
 @router.get("", response_model=List[InvoiceOut])
 def list_invoices(
