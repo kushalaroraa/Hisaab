@@ -1,10 +1,16 @@
 import axios from 'axios';
 import { Invoice, DashboardStats, User, RecalculateResponse, ReportsSummary } from '../types';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
+const getApiBaseUrl = (): string => {
+  const envUrl = import.meta.env.VITE_API_BASE_URL;
+  if (!envUrl) return '/api';
+  const clean = envUrl.trim().replace(/\/+$/, '');
+  // Automatically ensure /api prefix is present even if user entered bare host
+  return clean.endsWith('/api') ? clean : `${clean}/api`;
+};
 
 export const apiClient = axios.create({
-  baseURL: API_BASE_URL,
+  baseURL: getApiBaseUrl(),
 });
 
 // Attach JWT token to all requests if present

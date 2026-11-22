@@ -37,6 +37,16 @@ def test_auth_workflow():
     assert login_res.status_code == 200
     assert "access_token" in login_res.json()
 
+def test_auth_route_redirect_fallback():
+    """Verify requests to /auth/login without /api prefix receive HTTP 307 redirect."""
+    res = client.post(
+        "/auth/login",
+        json={"email": "redirect_test@example.com", "password": "pass"},
+        follow_redirects=False,
+    )
+    assert res.status_code == 307
+    assert res.headers["location"] == "/api/auth/login"
+
 def test_invoice_upload_and_verification():
     # Create test user
     email = f"uploader_{id(client)}@example.com"

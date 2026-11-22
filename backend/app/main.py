@@ -1,6 +1,7 @@
 import os
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, status
+from fastapi.responses import RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 from alembic.config import Config
 from alembic import command
@@ -86,6 +87,15 @@ app.include_router(auth_router, prefix=settings.API_V1_STR)
 app.include_router(invoices_router, prefix=settings.API_V1_STR)
 app.include_router(analytics_router, prefix=settings.API_V1_STR)
 app.include_router(reports_router, prefix=settings.API_V1_STR)
+
+# Backward-compatibility redirect for requests missing the /api prefix
+@app.api_route("/auth/{path:path}", methods=["GET", "POST", "PUT", "DELETE"], include_in_schema=False)
+async def redirect_auth_routes(path: str):
+    """Gracefully redirects requests missing the /api prefix to the canonical /api/auth endpoint."""
+    return RedirectResponse(
+        url=f"{settings.API_V1_STR}/auth/{path}",
+        status_code=status.HTTP_307_TEMPORARY_REDIRECT,
+    )
 
 @app.get("/")
 def root():
