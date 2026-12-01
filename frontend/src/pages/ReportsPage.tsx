@@ -120,7 +120,7 @@ export const ReportsPage: React.FC = () => {
 
       {/* Balanced Financial & Management Overview Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+        <div className="bg-white p-4 sm:p-5 rounded-3xl border-2 border-ink shadow-pop">
           <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
             <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
             <span>{t.totalExpenses}</span>
@@ -131,7 +131,7 @@ export const ReportsPage: React.FC = () => {
           <div className="text-[11px] text-slate-400 mt-1">{t.recordedSpend}</div>
         </div>
 
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+        <div className="bg-white p-4 sm:p-5 rounded-3xl border-2 border-ink shadow-pop">
           <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
             <Receipt className="w-3.5 h-3.5 text-slate-500" />
             <span>{t.invoicesProcessed}</span>
@@ -142,7 +142,7 @@ export const ReportsPage: React.FC = () => {
           <div className="text-[11px] text-slate-400 mt-1">{t.totalDocuments}</div>
         </div>
 
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+        <div className="bg-white p-4 sm:p-5 rounded-3xl border-2 border-ink shadow-pop">
           <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
             {t.avgInvoiceValue}
           </div>
@@ -152,7 +152,7 @@ export const ReportsPage: React.FC = () => {
           <div className="text-[11px] text-slate-400 mt-1">Per document</div>
         </div>
 
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+        <div className="bg-white p-4 sm:p-5 rounded-3xl border-2 border-ink shadow-pop">
           <div className="text-[11px] font-bold text-amber-700 uppercase tracking-wider flex items-center gap-1.5">
             <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
             <span>{t.needsAttention}</span>
@@ -167,7 +167,7 @@ export const ReportsPage: React.FC = () => {
       {/* Top Vendors Spending & Invoice Distribution */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Top Vendors Table */}
-        <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-4">
+        <div className="lg:col-span-2 bg-white rounded-3xl border-2 border-ink shadow-pop p-5 space-y-4">
           <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
             <Building2 className="w-4 h-4 text-emerald-600" />
             <span>{t.topVendorsTitle}</span>
@@ -209,7 +209,7 @@ export const ReportsPage: React.FC = () => {
         </div>
 
         {/* Invoice Status Distribution */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-4">
+        <div className="bg-white rounded-3xl border-2 border-ink shadow-pop p-5 space-y-4">
           <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
             <Receipt className="w-4 h-4 text-emerald-600" />
             <span>{t.invoiceStatusDistribution}</span>
@@ -248,7 +248,7 @@ export const ReportsPage: React.FC = () => {
       </div>
 
       {/* Export Action Card */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs space-y-5">
+      <div className="bg-white p-6 rounded-3xl border-2 border-ink shadow-pop space-y-5">
         <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
           <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
           <span>{t.exportTitle}</span>
@@ -286,7 +286,7 @@ export const ReportsPage: React.FC = () => {
             <button
               onClick={() => handleExport('csv')}
               disabled={isExporting !== null}
-              className="flex-1 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm transition disabled:opacity-50"
+              className="flex-1 px-4 py-2 bg-ink hover:bg-stone-700 text-white font-semibold text-xs rounded-full flex items-center justify-center gap-1.5 shadow-pop transition disabled:opacity-50"
             >
               <Download className="w-3.5 h-3.5" />
               <span>{isExporting === 'csv' ? '...' : t.downloadCSV}</span>
@@ -304,7 +304,7 @@ export const ReportsPage: React.FC = () => {
       </div>
 
       {/* Optional GST / Tax Input Breakdown (Balanced / Collapsible) */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+      <div className="bg-white rounded-3xl border-2 border-ink shadow-pop overflow-hidden">
         <button
           type="button"
           onClick={() => setShowTaxBreakdown(!showTaxBreakdown)}

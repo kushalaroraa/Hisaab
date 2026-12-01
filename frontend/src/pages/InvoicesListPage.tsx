@@ -1,3 +1,4 @@
+import { formatMoney } from '../utils/currency';
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
@@ -98,7 +99,7 @@ export const InvoicesListPage: React.FC = () => {
         </div>
         <Link
           to="/upload"
-          className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl shadow-sm transition w-fit"
+          className="inline-flex items-center gap-2 px-4 py-2 bg-ink hover:bg-stone-700 text-white font-semibold text-xs rounded-full shadow-pop transition w-fit"
         >
           <Plus className="w-4 h-4" />
           <span>{t.navScanInvoice}</span>
@@ -106,7 +107,7 @@ export const InvoicesListPage: React.FC = () => {
       </div>
 
       {/* Filter, Search, and Sort Bar */}
-      <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col md:flex-row items-center justify-between gap-3">
+      <div className="bg-white p-3.5 sm:p-4 rounded-3xl border-2 border-ink shadow-pop flex flex-col md:flex-row items-center justify-between gap-3">
         <form onSubmit={handleSearchSubmit} className="relative w-full md:w-80">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -159,7 +160,7 @@ export const InvoicesListPage: React.FC = () => {
       </div>
 
       {/* Invoices List */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+      <div className="bg-white rounded-3xl border-2 border-ink shadow-pop overflow-hidden">
         {isLoading ? (
           <div className="py-16 text-center text-slate-400 text-xs">
             {t.loading}
@@ -201,7 +202,7 @@ export const InvoicesListPage: React.FC = () => {
                 <div className="flex items-center gap-3">
                   <div className="text-right">
                     <div className="font-extrabold text-slate-900 text-xs sm:text-sm font-mono">
-                      ₹{(inv.grand_total || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      {formatMoney(inv.grand_total, inv.currency)}
                     </div>
                     <div className="mt-0.5">
                       <CalculationBadge status={inv.calculation_status} />
@@ -243,7 +244,7 @@ export const InvoicesListPage: React.FC = () => {
             </div>
             <Link
               to="/upload"
-              className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl shadow-sm transition"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-ink hover:bg-stone-700 text-white font-semibold text-xs rounded-full shadow-pop transition"
             >
               <Plus className="w-4 h-4" />
               <span>{t.navScanInvoice}</span>

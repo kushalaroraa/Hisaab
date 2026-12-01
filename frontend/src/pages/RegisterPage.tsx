@@ -37,21 +37,21 @@ export const RegisterPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#fafaf9] flex items-center justify-center p-4 sm:p-6">
+    <div className="min-h-screen grid-paper flex items-center justify-center p-4 sm:p-6">
       <div className="max-w-md w-full space-y-6">
         {/* Brand Header */}
         <div className="text-center space-y-2">
           <div className="flex justify-center">
             <Logo size="lg" />
           </div>
-          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">{t.brandName}</h1>
+          <h1 className="font-display text-5xl font-extrabold text-ink tracking-tight">{t.brandName}</h1>
           <p className="text-xs text-slate-500 font-medium">{t.tagline}</p>
         </div>
 
         {/* Card */}
-        <div className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200/90 shadow-sm space-y-5">
+        <div className="bg-white p-6 sm:p-8 rounded-3xl border-2 border-ink shadow-pop-lg space-y-5">
           <div className="space-y-1">
-            <h2 className="text-lg font-bold text-slate-900 tracking-tight">{t.signUpTitle}</h2>
+            <h2 className="font-display text-xl font-extrabold text-ink tracking-tight">{t.signUpTitle}</h2>
             <p className="text-xs text-slate-500">{t.signUpSubtitle}</p>
           </div>
 
@@ -77,7 +77,7 @@ export const RegisterPage: React.FC = () => {
                   value={fullName}
                   disabled={isLoading}
                   onChange={(e) => setFullName(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2.5 bg-slate-50/50 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 focus:outline-none transition disabled:opacity-50"
+                  className="w-full pl-9 pr-3 py-2.5 bg-cream hover:bg-white focus:bg-white border-2 border-ink/20 rounded-full text-xs text-ink placeholder:text-slate-400 focus:ring-2 focus:ring-blush-400/40 focus:border-ink focus:outline-none transition disabled:opacity-50"
                 />
               </div>
             </div>
@@ -92,7 +92,7 @@ export const RegisterPage: React.FC = () => {
                   value={businessName}
                   disabled={isLoading}
                   onChange={(e) => setBusinessName(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2.5 bg-slate-50/50 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 focus:outline-none transition disabled:opacity-50"
+                  className="w-full pl-9 pr-3 py-2.5 bg-cream hover:bg-white focus:bg-white border-2 border-ink/20 rounded-full text-xs text-ink placeholder:text-slate-400 focus:ring-2 focus:ring-blush-400/40 focus:border-ink focus:outline-none transition disabled:opacity-50"
                 />
               </div>
             </div>
@@ -111,7 +111,7 @@ export const RegisterPage: React.FC = () => {
                   value={email}
                   disabled={isLoading}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2.5 bg-slate-50/50 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 focus:outline-none transition disabled:opacity-50"
+                  className="w-full pl-9 pr-3 py-2.5 bg-cream hover:bg-white focus:bg-white border-2 border-ink/20 rounded-full text-xs text-ink placeholder:text-slate-400 focus:ring-2 focus:ring-blush-400/40 focus:border-ink focus:outline-none transition disabled:opacity-50"
                 />
               </div>
             </div>
@@ -130,7 +130,7 @@ export const RegisterPage: React.FC = () => {
                   value={password}
                   disabled={isLoading}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-9 pr-10 py-2.5 bg-slate-50/50 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 focus:outline-none transition disabled:opacity-50"
+                  className="w-full pl-9 pr-10 py-2.5 bg-cream hover:bg-white focus:bg-white border-2 border-ink/20 rounded-full text-xs text-ink placeholder:text-slate-400 focus:ring-2 focus:ring-blush-400/40 focus:border-ink focus:outline-none transition disabled:opacity-50"
                 />
                 <button
                   type="button"
@@ -147,7 +147,7 @@ export const RegisterPage: React.FC = () => {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-xs rounded-xl shadow-xs flex items-center justify-center gap-2 transition"
+              className="w-full py-2.5 px-4 bg-ink hover:bg-stone-700 active:bg-stone-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-xs rounded-full shadow-pop flex items-center justify-center gap-2 transition"
             >
               {isLoading ? (
                 <>
@@ -162,7 +162,7 @@ export const RegisterPage: React.FC = () => {
 
           <div className="text-center pt-2 text-xs text-slate-500 border-t border-slate-100">
             {t.alreadyHaveAccount}{' '}
-            <Link to="/login" className="text-emerald-700 font-semibold hover:underline">
+            <Link to="/login" className="text-ink font-bold underline decoration-blush-400 decoration-2 underline-offset-4">
               {t.signInLink}
             </Link>
           </div>

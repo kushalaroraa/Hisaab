@@ -61,7 +61,7 @@ export const SettingsPage: React.FC = () => {
       )}
 
       {/* Business Details Card */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs space-y-4">
+      <div className="bg-white p-6 rounded-3xl border-2 border-ink shadow-pop space-y-4">
         <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
           <Building className="w-4 h-4 text-emerald-600" />
           {t.businessProfile}
@@ -111,7 +111,7 @@ export const SettingsPage: React.FC = () => {
       </div>
 
       {/* Demo Data Management Card */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
+      <div className="bg-white p-6 rounded-3xl border-2 border-ink shadow-pop space-y-3">
         <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
           <Database className="w-4 h-4 text-emerald-600" />
           {t.demoDataTitle}

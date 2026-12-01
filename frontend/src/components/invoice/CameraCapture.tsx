@@ -201,7 +201,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onCance
               <button
                 onClick={capturePhoto}
                 disabled={!!permissionError || isLoading}
-                className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-semibold text-sm rounded-lg flex items-center gap-2 shadow-sm transition"
+                className="px-6 py-2.5 bg-ink hover:bg-stone-700 disabled:bg-slate-300 text-white font-semibold text-sm rounded-lg flex items-center gap-2 shadow-pop transition"
               >
                 <Camera className="w-4 h-4" /> Capture Photo
               </button>
@@ -224,7 +224,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onCance
               </div>
               <button
                 onClick={confirmUpload}
-                className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm rounded-lg flex items-center gap-2 shadow-sm transition"
+                className="px-6 py-2.5 bg-ink hover:bg-stone-700 text-white font-semibold text-sm rounded-lg flex items-center gap-2 shadow-pop transition"
               >
                 <Check className="w-4 h-4" /> Process Document
               </button>

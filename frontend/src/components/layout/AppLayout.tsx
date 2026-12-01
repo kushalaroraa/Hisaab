@@ -11,7 +11,7 @@ export const AppLayout: React.FC = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-slate-50 flex w-full">
+    <div className="min-h-screen flex w-full">
       {/* Desktop Navigation Sidebar */}
       <Sidebar
         isCollapsed={isSidebarCollapsed}
@@ -30,12 +30,12 @@ export const AppLayout: React.FC = () => {
       </div>
 
       {/* Native-Feel Mobile Bottom Navigation Bar */}
-      <nav className="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-slate-200/80 z-40 lg:hidden flex items-center justify-around py-2 px-3 shadow-lg">
+      <nav className="fixed bottom-0 inset-x-0 bg-cream/95 backdrop-blur-md border-t-2 border-ink z-40 lg:hidden flex items-center justify-around py-2 px-3 shadow-lg">
         <NavLink
           to="/"
           className={({ isActive }) =>
             `flex flex-col items-center gap-1 text-[10px] font-semibold ${
-              isActive ? 'text-emerald-700' : 'text-slate-400 hover:text-slate-600'
+              isActive ? 'text-ink' : 'text-stone-400 hover:text-ink'
             }`
           }
         >
@@ -47,17 +47,17 @@ export const AppLayout: React.FC = () => {
           to="/upload"
           className="flex flex-col items-center -mt-5"
         >
-          <div className="w-12 h-12 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-lg shadow-emerald-600/30">
+          <div className="w-12 h-12 rounded-full bg-blush-400 text-ink border-2 border-ink flex items-center justify-center shadow-pop">
             <ScanLine className="w-5 h-5" />
           </div>
-          <span className="text-[10px] font-bold text-emerald-800 mt-1">{t.navScanInvoice}</span>
+          <span className="text-[10px] font-bold text-ink mt-1">{t.navScanInvoice}</span>
         </NavLink>
 
         <NavLink
           to="/invoices"
           className={({ isActive }) =>
             `flex flex-col items-center gap-1 text-[10px] font-semibold ${
-              isActive ? 'text-emerald-700' : 'text-slate-400 hover:text-slate-600'
+              isActive ? 'text-ink' : 'text-stone-400 hover:text-ink'
             }`
           }
         >
@@ -69,7 +69,7 @@ export const AppLayout: React.FC = () => {
           to="/reports"
           className={({ isActive }) =>
             `flex flex-col items-center gap-1 text-[10px] font-semibold ${
-              isActive ? 'text-emerald-700' : 'text-slate-400 hover:text-slate-600'
+              isActive ? 'text-ink' : 'text-stone-400 hover:text-ink'
             }`
           }
         >

@@ -1,3 +1,4 @@
+import { currencyPrefix } from '../../utils/currency';
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'react-router-dom';
@@ -59,7 +60,7 @@ export const InvoiceSummaryCard: React.FC<InvoiceSummaryCardProps> = ({
   const isIncomplete = data.calculation_status === 'INCOMPLETE_DATA';
   const isHumanVerified = data.review_status === 'HUMAN_CONFIRMED';
 
-  const currencySymbol = data.currency === 'INR' ? '₹' : data.currency;
+  const currencySymbol = currencyPrefix(data.currency);
   const itemsCount = data.line_items ? data.line_items.length : 0;
 
   const discrepancyIssue = data.validation_issues?.find(
@@ -244,7 +245,7 @@ export const InvoiceSummaryCard: React.FC<InvoiceSummaryCardProps> = ({
       </AnimatePresence>
 
       {/* Main Review Card */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden transition">
+      <div className="bg-white rounded-3xl border-2 border-ink shadow-pop-lg overflow-hidden transition">
         {/* Top Header Badge */}
         <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
           <div>
@@ -628,7 +629,7 @@ export const InvoiceSummaryCard: React.FC<InvoiceSummaryCardProps> = ({
             type="button"
             onClick={handleConfirm}
             disabled={isSaving}
-            className="w-full sm:w-auto px-7 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl shadow-sm flex items-center justify-center gap-2 transition"
+            className="w-full sm:w-auto px-7 py-2.5 bg-ink hover:bg-stone-700 text-white font-semibold text-xs rounded-full shadow-pop flex items-center justify-center gap-2 transition"
           >
             <ShieldCheck className="w-4 h-4" />
             <span>{t.confirmAsVerified}</span>

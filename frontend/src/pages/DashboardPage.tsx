@@ -20,6 +20,7 @@ import { AnimatedProcessing } from '../components/invoice/AnimatedProcessing';
 import { InvoiceSummaryCard } from '../components/invoice/InvoiceSummaryCard';
 import { InvoiceSuccessState } from '../components/invoice/InvoiceSuccessState';
 import { invoiceApi } from '../services/api';
+import { formatMoney } from '../utils/currency';
 
 export const DashboardPage: React.FC = () => {
   const { t } = useLanguage();
@@ -152,59 +153,75 @@ export const DashboardPage: React.FC = () => {
   return (
     <div className="space-y-8 max-w-5xl mx-auto">
       {/* 1. Welcoming Hero Upload Zone */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-10 shadow-sm relative overflow-hidden">
-        <div className="max-w-xl mx-auto text-center space-y-3 mb-6">
-          <span className="text-xs font-bold text-emerald-800 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200 tracking-wide uppercase">
+      <div className="pop-card relative overflow-hidden grid-paper bg-white/80">
+        {/* floating stickers */}
+        <span aria-hidden className="absolute left-5 top-5 text-3xl animate-floaty" style={{ ['--r' as any]: '-12deg' }}>⭐</span>
+        <span aria-hidden className="absolute right-8 top-8 text-2xl animate-floaty" style={{ ['--r' as any]: '10deg', animationDelay: '1s' }}>🧾</span>
+        <span aria-hidden className="absolute right-[18%] bottom-16 text-xl animate-floaty hidden sm:block" style={{ ['--r' as any]: '-8deg', animationDelay: '2s' }}>✨</span>
+
+        <div className="px-6 sm:px-10 pt-10 pb-6 text-center space-y-4">
+          <span className="inline-block text-[11px] font-mono font-bold uppercase tracking-widest text-ink bg-blush-200 border-2 border-ink px-3 py-1 rounded-full -rotate-2">
             {t.heroBadge}
           </span>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+          <h1 className="font-display font-extrabold text-ink tracking-tight leading-[0.95] text-4xl sm:text-6xl">
             {t.heroTitle}
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
+          <p className="text-xs sm:text-sm text-stone-600 leading-relaxed max-w-md mx-auto">
             {t.heroSubtitle}
           </p>
         </div>
 
         {/* Drag and Drop Zone */}
-        <div
-          onDrop={handleDrop}
-          onDragOver={(e) => e.preventDefault()}
-          className="border-2 border-dashed border-emerald-200 hover:border-emerald-500 hover:bg-emerald-50/20 bg-slate-50/60 rounded-2xl p-6 sm:p-8 text-center transition cursor-pointer flex flex-col items-center justify-center max-w-lg mx-auto"
-        >
-          <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mb-3 shadow-inner">
-            <UploadCloud className="w-6 h-6" />
-          </div>
+        <div className="px-6 sm:px-10 pb-10">
+          <div
+            onDrop={handleDrop}
+            onDragOver={(e) => e.preventDefault()}
+            className="border-2 border-dashed border-ink bg-sky-100/70 hover:bg-sky-100 rounded-3xl p-6 sm:p-8 text-center transition cursor-pointer flex flex-col items-center justify-center max-w-lg mx-auto"
+          >
+            <div className="w-12 h-12 rounded-2xl bg-white border-2 border-ink text-ink flex items-center justify-center mb-3 shadow-pop">
+              <UploadCloud className="w-6 h-6" />
+            </div>
 
-          <div className="text-xs sm:text-sm font-bold text-slate-800 mb-1">
-            {t.dragDropText}
-          </div>
-          <div className="text-[11px] text-slate-400 mb-4">
-            {t.supportedFormats}
-          </div>
+            <div className="text-xs sm:text-sm font-bold text-ink mb-1">
+              {t.dragDropText}
+            </div>
+            <div className="text-[11px] text-stone-500 mb-4">
+              {t.supportedFormats}
+            </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-2.5">
-            <label className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl cursor-pointer shadow-sm transition">
-              {t.browseFiles}
-              <input
-                type="file"
-                accept=".pdf,.jpg,.jpeg,.png,.webp"
-                className="hidden"
-                onChange={(e) => {
-                  if (e.target.files && e.target.files[0]) {
-                    handleFileSelect(e.target.files[0]);
-                  }
-                }}
-              />
-            </label>
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <label className="pop-btn px-5 py-2 text-xs cursor-pointer shadow-pop hover:bg-stone-700">
+                {t.browseFiles}
+                <input
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png,.webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    if (e.target.files && e.target.files[0]) {
+                      handleFileSelect(e.target.files[0]);
+                    }
+                  }}
+                />
+              </label>
 
-            <button
-              type="button"
-              onClick={() => setIsCameraOpen(true)}
-              className="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold text-xs rounded-xl flex items-center gap-1.5 transition"
-            >
-              <Camera className="w-3.5 h-3.5 text-emerald-600" />
-              <span>{t.useCamera}</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setIsCameraOpen(true)}
+                className="px-5 py-2 bg-white border-2 border-ink hover:bg-butter-100 text-ink font-semibold text-xs rounded-full flex items-center gap-1.5 shadow-pop transition"
+              >
+                <Camera className="w-3.5 h-3.5" />
+                <span>{t.useCamera}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* marquee */}
+        <div className="marquee-strip" aria-hidden>
+          <div className="marquee-track">
+            {Array.from({ length: 12 }).map((_, i) => (
+              <span key={i} className="px-4">Paper in ✦ Hisaab sorted ✦ Scan · Check · Done ✦</span>
+            ))}
           </div>
         </div>
       </div>
@@ -255,57 +272,57 @@ export const DashboardPage: React.FC = () => {
 
       {/* 3. Quick Overview Numbers */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/70 shadow-xs">
-          <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+        <div className="bg-blush-100 p-4 sm:p-5 rounded-3xl border-2 border-ink shadow-pop">
+          <div className="text-[11px] font-mono font-bold text-ink/60 uppercase tracking-wider">
             {t.totalExpenses}
           </div>
-          <div className="text-xl sm:text-2xl font-extrabold text-slate-900 font-mono mt-1">
-            ₹{totalSpend.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+          <div className="font-display text-3xl font-extrabold text-ink mt-1">
+            {formatMoney(totalSpend, displayInvoices.every((i) => (i.currency || 'INR') === (displayInvoices[0]?.currency || 'INR')) ? displayInvoices[0]?.currency : 'INR', { maximumFractionDigits: 0 })}
           </div>
-          <div className="text-[11px] text-slate-400 mt-1">{t.recordedSpend}</div>
+          <div className="text-[11px] text-ink/60 mt-1">{t.recordedSpend}</div>
         </div>
 
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/70 shadow-xs">
-          <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+        <div className="bg-sky-100 p-4 sm:p-5 rounded-3xl border-2 border-ink shadow-pop">
+          <div className="text-[11px] font-mono font-bold text-ink/60 uppercase tracking-wider">
             {t.invoicesProcessed}
           </div>
-          <div className="text-xl sm:text-2xl font-extrabold text-slate-900 font-mono mt-1">
+          <div className="font-display text-3xl font-extrabold text-ink mt-1">
             {displayInvoices.length}
           </div>
-          <div className="text-[11px] text-slate-400 mt-1">{t.totalDocuments}</div>
+          <div className="text-[11px] text-ink/60 mt-1">{t.totalDocuments}</div>
         </div>
 
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/70 shadow-xs">
-          <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+        <div className="bg-butter-100 p-4 sm:p-5 rounded-3xl border-2 border-ink shadow-pop">
+          <div className="text-[11px] font-mono font-bold text-ink/60 uppercase tracking-wider">
             {t.needsReview}
           </div>
-          <div className="text-xl sm:text-2xl font-extrabold text-amber-600 font-mono mt-1">
+          <div className="font-display text-3xl font-extrabold text-ink mt-1">
             {pendingReviews.length}
           </div>
-          <div className="text-[11px] text-slate-400 mt-1">{t.awaitingConfirmation}</div>
+          <div className="text-[11px] text-ink/60 mt-1">{t.awaitingConfirmation}</div>
         </div>
 
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/70 shadow-xs">
-          <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+        <div className="bg-sage-100 p-4 sm:p-5 rounded-3xl border-2 border-ink shadow-pop">
+          <div className="text-[11px] font-mono font-bold text-ink/60 uppercase tracking-wider">
             {t.verified}
           </div>
-          <div className="text-xl sm:text-2xl font-extrabold text-emerald-600 font-mono mt-1">
+          <div className="font-display text-3xl font-extrabold text-ink mt-1">
             {verifiedInvoices.length}
           </div>
-          <div className="text-[11px] text-slate-400 mt-1">{t.humanConfirmed}</div>
+          <div className="text-[11px] text-ink/60 mt-1">{t.humanConfirmed}</div>
         </div>
       </div>
 
       {/* 4. Recent Invoices Section */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
+      <div className="bg-white rounded-3xl border-2 border-ink shadow-pop overflow-hidden">
+        <div className="p-4 sm:p-5 border-b-2 border-ink bg-butter-100/60 flex items-center justify-between">
           <div>
-            <h3 className="font-bold text-slate-900 text-sm">{t.recentInvoices}</h3>
+            <h3 className="font-display font-extrabold text-ink text-lg">{t.recentInvoices}</h3>
             <p className="text-xs text-slate-400 mt-0.5">{t.latestExtractedBills}</p>
           </div>
           <Link
             to="/invoices"
-            className="text-xs font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1"
+            className="text-xs font-bold text-ink underline decoration-blush-400 decoration-2 underline-offset-4 flex items-center gap-1"
           >
             <span>{t.viewAll}</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -320,7 +337,7 @@ export const DashboardPage: React.FC = () => {
               className="p-4 sm:px-5 hover:bg-slate-50/70 transition flex items-center justify-between gap-3"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 font-bold flex items-center justify-center flex-shrink-0 text-xs">
+                <div className="w-9 h-9 rounded-full bg-blush-200 border-2 border-ink text-ink font-bold flex items-center justify-center flex-shrink-0 text-xs">
                   {inv.vendor_name ? inv.vendor_name.charAt(0).toUpperCase() : 'I'}
                 </div>
 
@@ -346,7 +363,7 @@ export const DashboardPage: React.FC = () => {
               <div className="flex items-center gap-3">
                 <div className="text-right">
                   <div className="font-extrabold text-slate-900 text-xs sm:text-sm font-mono">
-                    ₹{(inv.grand_total || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    {formatMoney(inv.grand_total, inv.currency)}
                   </div>
                   <div className="hidden sm:block">
                     <CalculationBadge status={inv.calculation_status} />

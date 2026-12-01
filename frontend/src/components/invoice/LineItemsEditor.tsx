@@ -1,3 +1,4 @@
+import { currencyPrefix } from '../../utils/currency';
 import React from 'react';
 import { InvoiceLineItem } from '../../types';
 import { Plus, Trash2, Calculator } from 'lucide-react';
@@ -52,7 +53,7 @@ export const LineItemsEditor: React.FC<LineItemsEditorProps> = ({
     onChange(updated);
   };
 
-  const currencySymbol = currency === 'INR' ? '₹' : currency;
+  const currencySymbol = currencyPrefix(currency);
 
   return (
     <div className="space-y-3">

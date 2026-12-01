@@ -4,9 +4,17 @@
 
 @layer base {
   html, body {
-    @apply bg-slate-50 text-slate-900 selection:bg-emerald-100 selection:text-emerald-900 min-h-screen m-0 p-0;
+    @apply text-ink selection:bg-blush-200 selection:text-ink min-h-screen m-0 p-0;
     -webkit-tap-highlight-color: transparent;
   }
+  body {
+    background:
+      radial-gradient(1200px 500px at 85% -10%, #dcf0f5 0%, transparent 60%),
+      radial-gradient(900px 500px at -10% 0%, #fde4ec 0%, transparent 55%),
+      #fbf9f3;
+    background-attachment: fixed;
+  }
+  h1, h2 { font-family: 'Bricolage Grotesque', Inter, system-ui, sans-serif; }
 }
 
 /* Reduced motion preference */
@@ -44,4 +52,27 @@
     rgba(16, 185, 129, 0.95) 100%
   );
   box-shadow: 0 0 16px rgba(16, 185, 129, 0.6);
+}
+
+
+/* ---- Playful theme helpers ---- */
+.grid-paper {
+  background-image:
+    linear-gradient(to right, rgba(28,25,23,0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(28,25,23,0.045) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+@layer components {
+.pop-card {
+  @apply bg-white border-2 border-ink rounded-3xl shadow-pop;
+}
+.pop-btn {
+  @apply inline-flex items-center justify-center gap-2 bg-ink text-white font-semibold rounded-full border-2 border-ink transition active:translate-x-[2px] active:translate-y-[2px];
+}
+.marquee-strip {
+  @apply overflow-hidden border-y-2 border-ink bg-butter-100 font-mono text-[11px] uppercase tracking-widest text-ink;
+}
+.marquee-track {
+  @apply flex w-max whitespace-nowrap py-2 animate-marquee;
+}
 }

@@ -120,7 +120,7 @@ export const UploadPage: React.FC = () => {
   return (
     <div className="max-w-2xl mx-auto space-y-6">
       <div className="text-center space-y-2">
-        <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+        <h1 className="font-display text-4xl sm:text-5xl font-extrabold text-ink tracking-tight">
           {t.navScanInvoice}
         </h1>
         <p className="text-xs sm:text-sm text-slate-500 max-w-sm mx-auto">
@@ -139,9 +139,9 @@ export const UploadPage: React.FC = () => {
       <div
         onDrop={handleDrop}
         onDragOver={(e) => e.preventDefault()}
-        className="bg-white rounded-3xl border-2 border-dashed border-emerald-200 hover:border-emerald-500 hover:bg-emerald-50/20 p-8 sm:p-12 text-center transition cursor-pointer flex flex-col items-center justify-center shadow-xs"
+        className="bg-sky-100/70 hover:bg-sky-100 rounded-3xl border-2 border-dashed border-ink p-8 sm:p-12 text-center transition cursor-pointer flex flex-col items-center justify-center shadow-pop"
       >
-        <div className="w-16 h-16 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-4">
+        <div className="w-16 h-16 rounded-2xl bg-white border-2 border-ink text-ink shadow-pop flex items-center justify-center mb-4">
           <UploadCloud className="w-8 h-8" />
         </div>
 
@@ -153,7 +153,7 @@ export const UploadPage: React.FC = () => {
         </p>
 
         <div className="flex flex-wrap items-center justify-center gap-3">
-          <label className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl cursor-pointer shadow-sm transition">
+          <label className="px-5 py-2.5 bg-ink hover:bg-stone-700 text-white font-semibold text-xs rounded-full cursor-pointer shadow-pop transition">
             {t.browseFiles}
             <input
               type="file"
@@ -170,9 +170,9 @@ export const UploadPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsCameraOpen(true)}
-            className="px-5 py-2.5 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold text-xs rounded-xl flex items-center gap-2 transition"
+            className="px-5 py-2.5 bg-white border-2 border-ink hover:bg-butter-100 text-ink font-semibold text-xs rounded-full shadow-pop flex items-center gap-2 transition"
           >
-            <Camera className="w-4 h-4 text-emerald-600" />
+            <Camera className="w-4 h-4" />
             {t.useCamera}
           </button>
         </div>

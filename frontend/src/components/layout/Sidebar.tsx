@@ -36,15 +36,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
   ];
 
   const content = (
-    <div className="flex flex-col h-full bg-white border-r border-slate-200/80 select-none">
+    <div className="flex flex-col h-full bg-cream/90 backdrop-blur border-r-2 border-ink select-none">
       {/* Brand header */}
-      <div className="h-16 flex items-center justify-between px-4 border-b border-slate-100">
+      <div className="h-16 flex items-center justify-between px-4 border-b-2 border-ink">
         {!isCollapsed ? (
           <div className="flex items-center gap-2.5">
             <Logo size="sm" />
             <div>
-              <span className="font-extrabold text-slate-900 tracking-tight text-base">{t.brandName}</span>
-              <span className="text-[10px] text-emerald-700 font-semibold block leading-none">
+              <span className="font-display font-extrabold text-ink tracking-tight text-lg">{t.brandName}</span>
+              <span className="text-[10px] text-stone-500 font-semibold block leading-none">
                 {t.brandSubtitle}
               </span>
             </div>
@@ -68,10 +68,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <NavLink
           to="/upload"
           onClick={onCloseMobile}
-          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-semibold text-xs transition-all shadow-sm ${
+          className={`flex items-center justify-center gap-2 py-2.5 px-3 font-semibold text-xs transition-all shadow-pop ${
             isCollapsed
-              ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-              : 'bg-emerald-600 text-white hover:bg-emerald-700 w-full'
+              ? 'pop-btn bg-blush-400 !text-ink hover:bg-blush-200'
+              : 'pop-btn bg-blush-400 !text-ink hover:bg-blush-200 w-full'
           }`}
           title={t.navScanInvoice}
         >
@@ -90,10 +90,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
               to={item.path}
               onClick={onCloseMobile}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                `flex items-center gap-3 px-3 py-2.5 rounded-full text-xs font-semibold transition-colors ${
                   isActive
-                    ? 'bg-emerald-50 text-emerald-800'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                    ? 'bg-butter-100 text-ink border-2 border-ink shadow-pop'
+                    : 'border-2 border-transparent text-stone-600 hover:text-ink hover:bg-white/70'
                 } ${isCollapsed ? 'justify-center px-2' : ''}`
               }
               title={isCollapsed ? item.label : undefined}

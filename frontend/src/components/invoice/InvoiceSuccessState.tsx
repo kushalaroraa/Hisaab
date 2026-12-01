@@ -1,3 +1,4 @@
+import { currencyPrefix } from '../../utils/currency';
 import React from 'react';
 import { motion } from 'framer-motion';
 import { CheckCircle2, Plus, Receipt } from 'lucide-react';
@@ -20,7 +21,7 @@ export const InvoiceSuccessState: React.FC<InvoiceSuccessStateProps> = ({
   onUploadAnother,
 }) => {
   const { t } = useLanguage();
-  const currencySymbol = currency === 'INR' ? '₹' : currency;
+  const currencySymbol = currencyPrefix(currency);
 
   return (
     <motion.div
@@ -68,7 +69,7 @@ export const InvoiceSuccessState: React.FC<InvoiceSuccessStateProps> = ({
       <div className="space-y-2.5 pt-2">
         <Link
           to="/invoices"
-          className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl shadow-sm flex items-center justify-center gap-2 transition"
+          className="w-full py-3 px-4 bg-ink hover:bg-stone-700 text-white font-semibold text-xs rounded-full shadow-pop flex items-center justify-center gap-2 transition"
         >
           <Receipt className="w-4 h-4" />
           <span>{t.viewAllInvoices}</span>
