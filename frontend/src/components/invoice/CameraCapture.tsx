@@ -8,18 +8,25 @@ interface CameraCaptureProps {
 
 export const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onCancel }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [stream, setStream] = useState<MediaStream | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const mountedRef = useRef(true);
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
   const [rotation, setRotation] = useState<number>(0);
   const [permissionError, setPermissionError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   useEffect(() => {
+    mountedRef.current = true;
     startCamera();
     return () => {
+      mountedRef.current = false;
       stopCamera();
     };
   }, []);
+
+  useEffect(() => {
+    attachStream();
+  }, [capturedImage, permissionError, isLoading]);
 
   const startCamera = async () => {
     setIsLoading(true);
@@ -32,10 +39,14 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onCance
           height: { ideal: 1080 },
         },
       });
-      setStream(mediaStream);
-      if (videoRef.current) {
-        videoRef.current.srcObject = mediaStream;
+      // Unmounted (or superseded) while the permission prompt was open: release immediately
+      if (!mountedRef.current) {
+        mediaStream.getTracks().forEach((t) => t.stop());
+        return;
       }
+      stopCamera();
+      streamRef.current = mediaStream;
+      attachStream();
     } catch (err: any) {
       console.warn('Camera access error:', err);
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
@@ -50,11 +61,18 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onCance
     }
   };
 
-  const stopCamera = () => {
-    if (stream) {
-      stream.getTracks().forEach((track) => track.stop());
-      setStream(null);
+  // The <video> element is re-mounted after "Retake", so (re)attach the stream whenever it appears.
+  const attachStream = () => {
+    const video = videoRef.current;
+    if (video && streamRef.current && video.srcObject !== streamRef.current) {
+      video.srcObject = streamRef.current;
+      video.play().catch(() => {});
     }
+  };
+
+  const stopCamera = () => {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
   };
 
   const capturePhoto = () => {
@@ -117,13 +135,13 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onCance
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl flex flex-col border border-slate-200">
+    <div className="fixed inset-0 z-50 bg-ink/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[100dvh] overflow-hidden shadow-pop-lg flex flex-col border-2 border-ink">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div className="px-4 sm:px-6 py-3 sm:py-4 border-b-2 border-ink bg-butter-100 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Camera className="w-5 h-5 text-emerald-600" />
-            <h3 className="font-semibold text-slate-900">Capture Invoice Document</h3>
+            <Camera className="w-5 h-5 text-ink" />
+            <h3 className="font-display font-extrabold text-ink">Capture Invoice Document</h3>
           </div>
           <button
             onClick={() => {
@@ -137,7 +155,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onCance
         </div>
 
         {/* Camera / Preview Content */}
-        <div className="relative bg-slate-950 aspect-[4/3] flex items-center justify-center overflow-hidden">
+        <div className="relative bg-slate-950 aspect-[3/4] sm:aspect-[4/3] max-h-[60dvh] flex items-center justify-center overflow-hidden">
           {isLoading && (
             <div className="text-white text-sm animate-pulse flex items-center gap-2">
               <RefreshCw className="w-4 h-4 animate-spin" /> Starting camera...
@@ -167,7 +185,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onCance
                 className="w-full h-full object-contain"
               />
               {/* Document Guide Overlay */}
-              <div className="absolute inset-8 border-2 border-dashed border-emerald-400/60 rounded-xl pointer-events-none flex items-center justify-center">
+              <div className="absolute inset-4 sm:inset-8 border-2 border-dashed border-blush-400/60 rounded-xl pointer-events-none flex items-center justify-center">
                 <span className="text-[11px] text-white/80 bg-slate-900/60 px-3 py-1 rounded-full backdrop-blur-xs">
                   Align invoice within box
                 </span>
@@ -186,7 +204,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onCance
         </div>
 
         {/* Footer Actions */}
-        <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+        <div className="p-3 sm:p-4 bg-cream border-t-2 border-ink flex flex-wrap items-center justify-between gap-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           {!capturedImage ? (
             <>
               <button
@@ -194,37 +212,37 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onCance
                   stopCamera();
                   onCancel();
                 }}
-                className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200 rounded-lg"
+                className="px-3 sm:px-4 py-2 text-sm font-medium text-ink hover:bg-butter-100 rounded-full"
               >
                 Cancel
               </button>
               <button
                 onClick={capturePhoto}
                 disabled={!!permissionError || isLoading}
-                className="px-6 py-2.5 bg-ink hover:bg-stone-700 disabled:bg-slate-300 text-white font-semibold text-sm rounded-lg flex items-center gap-2 shadow-pop transition"
+                className="px-5 py-2.5 bg-ink hover:bg-stone-700 disabled:bg-slate-300 text-white font-semibold text-sm rounded-full flex items-center gap-2 shadow-pop transition"
               >
                 <Camera className="w-4 h-4" /> Capture Photo
               </button>
             </>
           ) : (
             <>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1 sm:gap-2">
                 <button
                   onClick={retakePhoto}
-                  className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200 rounded-lg flex items-center gap-1.5"
+                  className="px-3 sm:px-4 py-2 text-sm font-medium text-ink hover:bg-butter-100 rounded-full flex items-center gap-1.5"
                 >
                   <RefreshCw className="w-4 h-4" /> Retake
                 </button>
                 <button
                   onClick={rotateImage}
-                  className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200 rounded-lg flex items-center gap-1.5"
+                  className="px-3 sm:px-4 py-2 text-sm font-medium text-ink hover:bg-butter-100 rounded-full flex items-center gap-1.5"
                 >
                   <RotateCw className="w-4 h-4" /> Rotate ({rotation}°)
                 </button>
               </div>
               <button
                 onClick={confirmUpload}
-                className="px-6 py-2.5 bg-ink hover:bg-stone-700 text-white font-semibold text-sm rounded-lg flex items-center gap-2 shadow-pop transition"
+                className="px-5 py-2.5 bg-ink hover:bg-stone-700 text-white font-semibold text-sm rounded-full flex items-center gap-2 shadow-pop transition"
               >
                 <Check className="w-4 h-4" /> Process Document
               </button>

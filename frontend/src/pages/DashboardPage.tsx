@@ -156,7 +156,7 @@ export const DashboardPage: React.FC = () => {
       <div className="pop-card relative overflow-hidden grid-paper bg-white/80">
         {/* floating stickers */}
         <span aria-hidden className="absolute left-5 top-5 text-3xl animate-floaty" style={{ ['--r' as any]: '-12deg' }}>⭐</span>
-        <span aria-hidden className="absolute right-8 top-8 text-2xl animate-floaty" style={{ ['--r' as any]: '10deg', animationDelay: '1s' }}>🧾</span>
+        <span aria-hidden className="absolute right-8 top-8 text-2xl animate-floaty hidden sm:block" style={{ ['--r' as any]: '10deg', animationDelay: '1s' }}>🧾</span>
         <span aria-hidden className="absolute right-[18%] bottom-16 text-xl animate-floaty hidden sm:block" style={{ ['--r' as any]: '-8deg', animationDelay: '2s' }}>✨</span>
 
         <div className="px-6 sm:px-10 pt-10 pb-6 text-center space-y-4">
