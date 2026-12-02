@@ -1,32 +1,26 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import {
   UploadCloud,
   Camera,
   AlertTriangle,
-  Receipt,
-  FileText,
-  Clock,
   ArrowRight,
-  ShieldCheck,
-  CheckCircle2,
-  TrendingUp,
 } from 'lucide-react';
-import { Invoice } from '../types';
+import { Invoice, DashboardStats } from '../types';
 import { CalculationBadge, ReviewBadge, DemoBadge } from '../components/common/Badge';
 import { CameraCapture } from '../components/invoice/CameraCapture';
 import { AnimatedProcessing } from '../components/invoice/AnimatedProcessing';
-import { InvoiceSummaryCard } from '../components/invoice/InvoiceSummaryCard';
+import { InvoiceSummaryCard, buildInvoiceUpdatePayload } from '../components/invoice/InvoiceSummaryCard';
 import { InvoiceSuccessState } from '../components/invoice/InvoiceSuccessState';
-import { invoiceApi } from '../services/api';
+import { analyticsApi, invoiceApi } from '../services/api';
 import { formatMoney } from '../utils/currency';
 
 export const DashboardPage: React.FC = () => {
   const { t } = useLanguage();
-  const navigate = useNavigate();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
-  const [includeDemo, setIncludeDemo] = useState(true);
+  const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [includeDemo] = useState(true);
   const [isCameraOpen, setIsCameraOpen] = useState(false);
 
   // In-dashboard processing state
@@ -37,15 +31,20 @@ export const DashboardPage: React.FC = () => {
   const [isBackendDone, setIsBackendDone] = useState(false);
 
   useEffect(() => {
-    loadInvoices();
+    loadDashboardData();
   }, [includeDemo]);
 
-  const loadInvoices = async () => {
+  const loadDashboardData = async () => {
     try {
-      const data = await invoiceApi.list({ include_demo: includeDemo });
-      setInvoices(data || []);
+      const [listData, statsData] = await Promise.all([
+        invoiceApi.list({ include_demo: includeDemo }),
+        analyticsApi.getStats(includeDemo),
+      ]);
+      setInvoices(listData || []);
+      setStats(statsData || null);
     } catch {
       setInvoices([]);
+      setStats(null);
     }
   };
 
@@ -83,23 +82,43 @@ export const DashboardPage: React.FC = () => {
     }
   };
 
-  const handleConfirmVerified = async () => {
-    if (!currentInvoice) return;
-    try {
-      await invoiceApi.confirmReview(currentInvoice.id);
-    } catch {
-      // offline fallback
-    }
+  const handleConfirmVerified = async (updated: Invoice) => {
+    const confirmed = await invoiceApi.confirmReview(
+      updated.id,
+      buildInvoiceUpdatePayload(updated)
+    );
+    setCurrentInvoice(confirmed);
     setUploadState('SUCCESS');
-    loadInvoices();
+    await loadDashboardData();
   };
 
-  // Filtered statistics
+  const handleSaveDraft = async (updated: Invoice) => {
+    const saved = await invoiceApi.update(updated.id, buildInvoiceUpdatePayload(updated));
+    setCurrentInvoice(saved);
+    setUploadState('SUCCESS');
+    await loadDashboardData();
+  };
+
+  const handleDeleteCurrent = async () => {
+    if (!currentInvoice) return;
+    await invoiceApi.delete(currentInvoice.id);
+    setCurrentInvoice(null);
+    setProcessingFile(null);
+    setPreviewUrl(null);
+    setUploadState('IDLE');
+    await loadDashboardData();
+  };
+
+  // Filtered statistics backed by live server data
   const displayInvoices = includeDemo ? invoices : invoices.filter((i) => !i.is_demo);
   const mathDiscrepancies = displayInvoices.filter((i) => i.calculation_status === 'MATH_DISCREPANCY');
-  const pendingReviews = displayInvoices.filter((i) => i.review_status === 'PENDING_REVIEW');
-  const verifiedInvoices = displayInvoices.filter((i) => i.review_status === 'HUMAN_CONFIRMED');
-  const totalSpend = displayInvoices.reduce((sum, i) => sum + (i.grand_total || 0), 0);
+  const pendingReviewCount =
+    stats?.pending_review_count ?? displayInvoices.filter((i) => i.review_status === 'PENDING_REVIEW').length;
+  const verifiedCount =
+    stats?.verified_count ?? displayInvoices.filter((i) => i.review_status === 'HUMAN_CONFIRMED').length;
+  const totalInvoicesCount = stats?.total_invoices ?? displayInvoices.length;
+  const totalSpend =
+    stats?.total_expenditure ?? displayInvoices.reduce((sum, i) => sum + (i.grand_total || 0), 0);
 
   // If user is currently uploading or reviewing right inside Dashboard:
   if (uploadState === 'PROCESSING') {
@@ -109,7 +128,10 @@ export const DashboardPage: React.FC = () => {
           previewUrl={previewUrl}
           filename={processingFile?.name}
           isBackendDone={isBackendDone}
-          onComplete={() => setUploadState('REVIEW')}
+          onComplete={() => {
+            loadDashboardData();
+            setUploadState('REVIEW');
+          }}
         />
       </div>
     );
@@ -121,11 +143,8 @@ export const DashboardPage: React.FC = () => {
         <InvoiceSummaryCard
           invoice={currentInvoice}
           onConfirmVerified={handleConfirmVerified}
-          onSaveDraft={() => {
-            setUploadState('SUCCESS');
-            loadInvoices();
-          }}
-          onDelete={() => setUploadState('IDLE')}
+          onSaveDraft={handleSaveDraft}
+          onDelete={handleDeleteCurrent}
         />
       </div>
     );
@@ -139,11 +158,14 @@ export const DashboardPage: React.FC = () => {
           vendorName={currentInvoice.vendor_name || 'Vendor'}
           invoiceDate={currentInvoice.invoice_date}
           currency={currentInvoice.currency}
+          calculationStatus={currentInvoice.calculation_status}
+          reviewStatus={currentInvoice.review_status}
           onUploadAnother={() => {
             setCurrentInvoice(null);
             setProcessingFile(null);
             setPreviewUrl(null);
             setUploadState('IDLE');
+            loadDashboardData();
           }}
         />
       </div>
@@ -287,7 +309,7 @@ export const DashboardPage: React.FC = () => {
             {t.invoicesProcessed}
           </div>
           <div className="font-display text-3xl font-extrabold text-ink mt-1">
-            {displayInvoices.length}
+            {totalInvoicesCount}
           </div>
           <div className="text-[11px] text-ink/60 mt-1">{t.totalDocuments}</div>
         </div>
@@ -297,7 +319,7 @@ export const DashboardPage: React.FC = () => {
             {t.needsReview}
           </div>
           <div className="font-display text-3xl font-extrabold text-ink mt-1">
-            {pendingReviews.length}
+            {pendingReviewCount}
           </div>
           <div className="text-[11px] text-ink/60 mt-1">{t.awaitingConfirmation}</div>
         </div>
@@ -307,7 +329,7 @@ export const DashboardPage: React.FC = () => {
             {t.verified}
           </div>
           <div className="font-display text-3xl font-extrabold text-ink mt-1">
-            {verifiedInvoices.length}
+            {verifiedCount}
           </div>
           <div className="text-[11px] text-ink/60 mt-1">{t.humanConfirmed}</div>
         </div>
@@ -365,8 +387,9 @@ export const DashboardPage: React.FC = () => {
                   <div className="font-extrabold text-slate-900 text-xs sm:text-sm font-mono">
                     {formatMoney(inv.grand_total, inv.currency)}
                   </div>
-                  <div className="hidden sm:block">
+                  <div className="mt-1 flex flex-wrap items-center justify-end gap-1">
                     <CalculationBadge status={inv.calculation_status} />
+                    <ReviewBadge status={inv.review_status} />
                   </div>
                 </div>
 

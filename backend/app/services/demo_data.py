@@ -119,6 +119,9 @@ def seed_demo_invoices(db: Session, user_id: str):
 
 def clear_demo_invoices(db: Session, user_id: str):
     """Deletes all demo invoices for this user without affecting real invoices."""
-    count = db.query(Invoice).filter(Invoice.user_id == user_id, Invoice.is_demo == True).delete()
+    demo_invoices = db.query(Invoice).filter(Invoice.user_id == user_id, Invoice.is_demo == True).all()
+    count = len(demo_invoices)
+    for inv in demo_invoices:
+        db.delete(inv)
     db.commit()
     return count

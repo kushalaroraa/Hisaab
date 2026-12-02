@@ -1,17 +1,15 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { UploadCloud, Camera, AlertCircle } from 'lucide-react';
 import { CameraCapture } from '../components/invoice/CameraCapture';
 import { AnimatedProcessing } from '../components/invoice/AnimatedProcessing';
-import { InvoiceSummaryCard } from '../components/invoice/InvoiceSummaryCard';
+import { InvoiceSummaryCard, buildInvoiceUpdatePayload } from '../components/invoice/InvoiceSummaryCard';
 import { InvoiceSuccessState } from '../components/invoice/InvoiceSuccessState';
 import { Invoice } from '../types';
 import { invoiceApi } from '../services/api';
 
 export const UploadPage: React.FC = () => {
   const { t } = useLanguage();
-  const navigate = useNavigate();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isCameraOpen, setIsCameraOpen] = useState(false);
@@ -62,14 +60,28 @@ export const UploadPage: React.FC = () => {
     }
   };
 
-  const handleConfirmVerified = async () => {
-    if (!createdInvoice) return;
-    try {
-      await invoiceApi.confirmReview(createdInvoice.id);
-    } catch {
-      // offline fallback
-    }
+  const handleConfirmVerified = async (updated: Invoice) => {
+    const confirmed = await invoiceApi.confirmReview(
+      updated.id,
+      buildInvoiceUpdatePayload(updated)
+    );
+    setCreatedInvoice(confirmed);
     setUploadState('SUCCESS');
+  };
+
+  const handleSaveDraft = async (updated: Invoice) => {
+    const saved = await invoiceApi.update(updated.id, buildInvoiceUpdatePayload(updated));
+    setCreatedInvoice(saved);
+    setUploadState('SUCCESS');
+  };
+
+  const handleDelete = async () => {
+    if (!createdInvoice) return;
+    await invoiceApi.delete(createdInvoice.id);
+    setSelectedFile(null);
+    setPreviewUrl(null);
+    setCreatedInvoice(null);
+    setUploadState('UPLOAD');
   };
 
   if (uploadState === 'PROCESSING') {
@@ -91,8 +103,8 @@ export const UploadPage: React.FC = () => {
         <InvoiceSummaryCard
           invoice={createdInvoice}
           onConfirmVerified={handleConfirmVerified}
-          onSaveDraft={() => setUploadState('SUCCESS')}
-          onDelete={() => setUploadState('UPLOAD')}
+          onSaveDraft={handleSaveDraft}
+          onDelete={handleDelete}
         />
       </div>
     );
@@ -106,6 +118,8 @@ export const UploadPage: React.FC = () => {
           vendorName={createdInvoice.vendor_name || t.vendorUnnamed}
           invoiceDate={createdInvoice.invoice_date}
           currency={createdInvoice.currency}
+          calculationStatus={createdInvoice.calculation_status}
+          reviewStatus={createdInvoice.review_status}
           onUploadAnother={() => {
             setSelectedFile(null);
             setPreviewUrl(null);

@@ -31,6 +31,7 @@ export const InvoicesListPage: React.FC = () => {
       const data = await invoiceApi.list({
         search: searchQuery || undefined,
         status: statusFilter,
+        sort_by: sortBy,
         include_demo: includeDemo,
       });
       setInvoices(data || []);
@@ -54,6 +55,7 @@ export const InvoicesListPage: React.FC = () => {
       await invoiceApi.delete(invoiceToDelete);
       setInvoices((prev) => prev.filter((inv) => inv.id !== invoiceToDelete));
       setInvoiceToDelete(null);
+      await loadInvoices();
     } catch (err) {
       console.error('Delete failed:', err);
     } finally {
@@ -129,6 +131,7 @@ export const InvoicesListPage: React.FC = () => {
             <option value="ALL">{t.allStatuses}</option>
             <option value="CONSISTENT">{t.mathConsistent}</option>
             <option value="DISCREPANCY">{t.mathDiscrepancy}</option>
+            <option value="INCOMPLETE">{t.badgeIncomplete}</option>
             <option value="PENDING">{t.pendingReview}</option>
             <option value="VERIFIED">{t.verified}</option>
           </select>
@@ -204,8 +207,9 @@ export const InvoicesListPage: React.FC = () => {
                     <div className="font-extrabold text-slate-900 text-xs sm:text-sm font-mono">
                       {formatMoney(inv.grand_total, inv.currency)}
                     </div>
-                    <div className="mt-0.5">
+                    <div className="mt-1 flex flex-wrap items-center justify-end gap-1">
                       <CalculationBadge status={inv.calculation_status} />
+                      <ReviewBadge status={inv.review_status} />
                     </div>
                   </div>
 
@@ -221,7 +225,7 @@ export const InvoicesListPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setInvoiceToDelete(inv.id)}
-                      className="p-2 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition hidden sm:block"
+                      className="p-2 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition"
                       title="Delete invoice"
                     >
                       <Trash2 className="w-4 h-4" />

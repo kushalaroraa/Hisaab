@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { ArrowLeft } from 'lucide-react';
 import { Invoice } from '../types';
-import { InvoiceSummaryCard } from '../components/invoice/InvoiceSummaryCard';
+import { InvoiceSummaryCard, buildInvoiceUpdatePayload } from '../components/invoice/InvoiceSummaryCard';
 import { InvoiceSuccessState } from '../components/invoice/InvoiceSuccessState';
 import { invoiceApi } from '../services/api';
 
@@ -33,23 +33,25 @@ export const VerificationPage: React.FC = () => {
     }
   };
 
-  const handleConfirmVerified = async () => {
-    if (!invoice) return;
-    try {
-      await invoiceApi.confirmReview(invoice.id);
-    } catch {
-      // offline fallback
-    }
+  const handleConfirmVerified = async (updated: Invoice) => {
+    const confirmed = await invoiceApi.confirmReview(
+      updated.id,
+      buildInvoiceUpdatePayload(updated)
+    );
+    setInvoice(confirmed);
     setIsDone(true);
   };
 
   const handleSaveDraft = async (updated: Invoice) => {
-    try {
-      await invoiceApi.update(updated.id, updated);
-    } catch {
-      // offline fallback
-    }
+    const saved = await invoiceApi.update(updated.id, buildInvoiceUpdatePayload(updated));
+    setInvoice(saved);
     setIsDone(true);
+  };
+
+  const handleDelete = async () => {
+    if (!invoice) return;
+    await invoiceApi.delete(invoice.id);
+    navigate('/invoices');
   };
 
   if (isLoading) {
@@ -76,6 +78,8 @@ export const VerificationPage: React.FC = () => {
           vendorName={invoice.vendor_name || t.vendorUnnamed}
           invoiceDate={invoice.invoice_date}
           currency={invoice.currency}
+          calculationStatus={invoice.calculation_status}
+          reviewStatus={invoice.review_status}
           onUploadAnother={() => navigate('/upload')}
         />
       </div>
@@ -99,7 +103,7 @@ export const VerificationPage: React.FC = () => {
         invoice={invoice}
         onConfirmVerified={handleConfirmVerified}
         onSaveDraft={handleSaveDraft}
-        onDelete={() => navigate('/invoices')}
+        onDelete={handleDelete}
       />
     </div>
   );

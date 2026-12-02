@@ -136,6 +136,7 @@ class InvoiceOut(InvoiceBase):
     has_user_corrections: bool = False
 
     original_filename: Optional[str] = None
+    storage_provider: Optional[str] = None
     mime_type: Optional[str] = None
     page_count: int = 1
     file_url: Optional[str] = None
