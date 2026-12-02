@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime, timezone
+from typing import Optional
 from sqlalchemy import (
     Column,
     String,
@@ -12,6 +13,7 @@ from sqlalchemy import (
     Text,
 )
 from sqlalchemy.orm import relationship
+from app.core.config import settings
 from app.core.database import Base
 
 class Invoice(Base):
@@ -65,12 +67,24 @@ class Invoice(Base):
     raw_extracted_data = Column(Text, nullable=True)
     has_user_corrections = Column(Boolean, default=False)
 
-    # File metadata
+    # File metadata & persistent storage reference
     original_filename = Column(String(255), nullable=True)
     stored_path = Column(String(500), nullable=True)
+    storage_provider = Column(String(30), nullable=False, default="local", server_default="local")
+    cloudinary_public_id = Column(String(255), nullable=True)
+    cloudinary_secure_url = Column(String(1000), nullable=True)
+    cloudinary_resource_type = Column(String(30), nullable=True)
+    file_size = Column(Integer, nullable=True)
     mime_type = Column(String(100), nullable=True)
     page_count = Column(Integer, default=1)
     file_hash = Column(String(64), nullable=True, index=True)
+
+    @property
+    def file_url(self) -> Optional[str]:
+        """Authenticated API URL for viewing/downloading the original document."""
+        if self.cloudinary_public_id or self.cloudinary_secure_url or self.stored_path:
+            return f"{settings.API_V1_STR}/invoices/{self.id}/file"
+        return None
 
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))

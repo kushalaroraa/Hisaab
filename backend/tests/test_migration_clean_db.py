@@ -47,6 +47,11 @@ def test_alembic_migrations_on_clean_database():
         invoice_cols = {col["name"] for col in inspector.get_columns("invoices")}
         assert "raw_extracted_data" in invoice_cols
         assert "has_user_corrections" in invoice_cols
+        assert "storage_provider" in invoice_cols
+        assert "cloudinary_public_id" in invoice_cols
+        assert "cloudinary_secure_url" in invoice_cols
+        assert "cloudinary_resource_type" in invoice_cols
+        assert "file_size" in invoice_cols
 
     finally:
         if os.path.exists(tmp_db_path):

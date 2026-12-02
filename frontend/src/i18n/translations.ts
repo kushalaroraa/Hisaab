@@ -209,7 +209,7 @@ export const translations = {
     badgeConsistent: 'Math Consistent',
     badgeDiscrepancy: 'Math Discrepancy',
     badgeIncomplete: 'Incomplete Data',
-    badgeVerified: 'Human Verified',
+    badgeVerified: 'Verified',
     badgePending: 'Pending Review',
 
     // Modals & Confirmations
@@ -459,7 +459,7 @@ export const translations = {
     badgeConsistent: 'गणना सही',
     badgeDiscrepancy: 'गणना विसंगति',
     badgeIncomplete: 'अधूरी जानकारी',
-    badgeVerified: 'मानव सत्यापित',
+    badgeVerified: 'सत्यापित',
     badgePending: 'समीक्षा बाकी',
 
     // Modals & Confirmations

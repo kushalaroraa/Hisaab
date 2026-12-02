@@ -87,7 +87,12 @@ export const LineItemsEditor: React.FC<LineItemsEditorProps> = ({
           </thead>
           <tbody className="divide-y divide-slate-100">
             {items.map((item, idx) => (
-              <tr key={idx} className="hover:bg-slate-50/70">
+              <tr
+                key={idx}
+                className={`hover:bg-slate-50/70 ${
+                  item.confidence !== undefined && item.confidence < 0.85 ? 'bg-amber-50/40' : ''
+                }`}
+              >
                 <td className="py-2 px-3">
                   <input
                     type="text"
@@ -95,6 +100,11 @@ export const LineItemsEditor: React.FC<LineItemsEditorProps> = ({
                     onChange={(e) => handleItemChange(idx, 'item_name', e.target.value)}
                     className="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:ring-1 focus:ring-emerald-500 focus:outline-none"
                   />
+                  {item.confidence !== undefined && item.confidence < 0.85 && (
+                    <span className="inline-block mt-1 text-[10px] font-semibold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded">
+                      Low OCR confidence ({Math.round(item.confidence * 100)}%) — verify
+                    </span>
+                  )}
                 </td>
                 <td className="py-2 px-2">
                   <input

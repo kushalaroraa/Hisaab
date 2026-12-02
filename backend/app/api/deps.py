@@ -26,16 +26,7 @@ def get_current_user(
         headers={"WWW-Authenticate": "Bearer"},
     )
     if not token:
-        # Fallback for demo mode if token is demo token
-        demo_user = db.query(User).filter(User.email == "demo@hisab.app").first()
-        if demo_user:
-            return demo_user
         raise credentials_exception
-
-    if token == "mock_jwt_token_for_demo":
-        demo_user = db.query(User).filter(User.email == "demo@hisab.app").first()
-        if demo_user:
-            return demo_user
 
     try:
         payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])

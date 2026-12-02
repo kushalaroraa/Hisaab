@@ -4,12 +4,16 @@ import { motion } from 'framer-motion';
 import { CheckCircle2, Plus, Receipt } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
+import { CalculationStatus, ReviewStatus } from '../../types';
+import { CalculationBadge, ReviewBadge } from '../common/Badge';
 
 interface InvoiceSuccessStateProps {
   amount?: number;
   vendorName?: string;
   invoiceDate?: string;
   currency?: string;
+  calculationStatus?: CalculationStatus;
+  reviewStatus?: ReviewStatus;
   onUploadAnother: () => void;
 }
 
@@ -18,6 +22,8 @@ export const InvoiceSuccessState: React.FC<InvoiceSuccessStateProps> = ({
   vendorName = 'Vendor',
   invoiceDate,
   currency = 'INR',
+  calculationStatus,
+  reviewStatus,
   onUploadAnother,
 }) => {
   const { t } = useLanguage();
@@ -50,7 +56,7 @@ export const InvoiceSuccessState: React.FC<InvoiceSuccessStateProps> = ({
       </div>
 
       {/* Invoice Snapshot Card */}
-      <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 space-y-2">
+      <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 space-y-2.5">
         <div className="text-2xl font-bold text-slate-900 font-mono">
           {currencySymbol}
           {amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
@@ -58,10 +64,12 @@ export const InvoiceSuccessState: React.FC<InvoiceSuccessStateProps> = ({
         <div className="text-xs text-slate-600 font-semibold">
           {vendorName} {invoiceDate ? `· ${invoiceDate}` : ''}
         </div>
-        <div className="pt-2 border-t border-slate-200/60 flex items-center justify-center gap-2 text-[11px] text-emerald-800 font-semibold">
-          <span>✓ {t.calculationsVerified}</span>
-          <span>·</span>
-          <span>✓ {t.savedToInvoices}</span>
+        <div className="pt-2 border-t border-slate-200/60 flex flex-wrap items-center justify-center gap-1.5">
+          {calculationStatus && <CalculationBadge status={calculationStatus} />}
+          {reviewStatus && <ReviewBadge status={reviewStatus} />}
+          {!calculationStatus && !reviewStatus && (
+            <span className="text-[11px] text-emerald-800 font-semibold">✓ {t.savedToInvoices}</span>
+          )}
         </div>
       </div>
 

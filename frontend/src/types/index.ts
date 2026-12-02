@@ -102,6 +102,7 @@ export type Invoice = {
 
   // Associated files & collections
   file_url?: string;
+  storage_provider?: string;
   original_filename?: string;
   mime_type?: string;
   page_count?: number;
@@ -146,11 +147,19 @@ export type VendorSpend = {
   invoice_count: number;
 };
 
+export type MonthlySpend = {
+  month: string;
+  label: string;
+  spend: number;
+  invoice_count: number;
+};
+
 export type ReportsSummary = {
   total_spend: number;
   total_invoices: number;
   avg_invoice_value: number;
   top_vendors: VendorSpend[];
+  monthly_spending?: MonthlySpend[];
   status_distribution: {
     consistent: number;
     discrepancy: number;

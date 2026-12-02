@@ -29,11 +29,33 @@ class Settings(BaseSettings):
     # Database: Default to SQLite for local zero-config testing, or PostgreSQL on Render
     DATABASE_URL: str = DEFAULT_SQLITE_URL
 
-    # File uploads storage
+    # File uploads storage (local fallback for dev/tests)
     UPLOAD_DIR: str = os.path.join(
         os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
         "uploads"
     )
+
+    # Cloudinary persistent storage (required in production)
+    CLOUDINARY_CLOUD_NAME: str = ""
+    CLOUDINARY_API_KEY: str = ""
+    CLOUDINARY_API_SECRET: str = ""
+    ENVIRONMENT: str = "development"
+
+    @property
+    def is_cloudinary_configured(self) -> bool:
+        return bool(
+            self.CLOUDINARY_CLOUD_NAME.strip()
+            and self.CLOUDINARY_API_KEY.strip()
+            and self.CLOUDINARY_API_SECRET.strip()
+        )
+
+    @property
+    def is_production(self) -> bool:
+        return bool(
+            os.getenv("RENDER")
+            or os.getenv("RENDER_SERVICE_ID")
+            or self.ENVIRONMENT.strip().lower() in {"production", "prod"}
+        )
 
     # CORS origins: annotated as Union[List[str], str] so EnvSettingsSource accepts strings without failing json.loads
     BACKEND_CORS_ORIGINS: Union[List[str], str] = DEFAULT_CORS_ORIGINS

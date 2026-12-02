@@ -40,7 +40,7 @@ export const authApi = {
 
 // Invoice APIs
 export const invoiceApi = {
-  list: async (params?: { search?: string; status?: string; include_demo?: boolean }): Promise<Invoice[]> => {
+  list: async (params?: { search?: string; status?: string; sort_by?: string; include_demo?: boolean }): Promise<Invoice[]> => {
     const response = await apiClient.get('/invoices', { params });
     return response.data;
   },
@@ -58,8 +58,15 @@ export const invoiceApi = {
     const response = await apiClient.put(`/invoices/${id}`, invoiceData);
     return response.data;
   },
-  confirmReview: async (id: string): Promise<Invoice> => {
-    const response = await apiClient.post(`/invoices/${id}/confirm-review`);
+  confirmReview: async (id: string, invoiceData?: Partial<Invoice>): Promise<Invoice> => {
+    const response = await apiClient.post(`/invoices/${id}/confirm-review`, invoiceData ?? null);
+    return response.data;
+  },
+  fetchFileBlob: async (id: string, download = false): Promise<Blob> => {
+    const response = await apiClient.get(`/invoices/${id}/file`, {
+      params: download ? { download: true } : undefined,
+      responseType: 'blob',
+    });
     return response.data;
   },
   delete: async (id: string): Promise<void> => {

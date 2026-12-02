@@ -63,6 +63,18 @@ def login(credentials: UserLogin, db: Session = Depends(get_db)):
     token = create_access_token(user.id)
     return {"access_token": token, "token_type": "bearer", "user": user}
 
+@router.post("/demo-login", response_model=Token)
+def demo_login(db: Session = Depends(get_db)):
+    """Explicit, scoped demo authentication issuing a signed JWT for the demo account."""
+    demo_user = db.query(User).filter(func.lower(User.email) == "demo@hisab.app").first()
+    if not demo_user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Demo account is not configured.",
+        )
+    token = create_access_token(demo_user.id)
+    return {"access_token": token, "token_type": "bearer", "user": demo_user}
+
 @router.get("/me", response_model=UserOut)
 def read_current_user(current_user: User = Depends(get_current_user)):
     return current_user

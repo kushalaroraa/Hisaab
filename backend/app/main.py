@@ -26,7 +26,8 @@ from app.api.reports import router as reports_router
 logger = logging.getLogger("hisab.api")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 
-os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
+if not settings.is_production and not settings.is_cloudinary_configured:
+    os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
 
 def run_db_migrations():
     """Runs Alembic database migrations. Fails application startup if migrations fail."""

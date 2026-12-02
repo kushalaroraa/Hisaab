@@ -1,47 +1,87 @@
-import io
 import csv
+import io
 from datetime import datetime, timezone
-from typing import Optional, List, Dict, Any
-from fastapi import APIRouter, Depends, Query, HTTPException
-from fastapi.responses import StreamingResponse
-from sqlalchemy.orm import Session
-from sqlalchemy import desc
-import openpyxl
-from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
-from openpyxl.utils import get_column_letter
+from typing import Any, Dict, List, Optional
 
-from app.api.deps import get_db, get_current_user
+import openpyxl
+from dateutil import parser as dateutil_parser
+from fastapi import APIRouter, Depends, Query
+from fastapi.responses import StreamingResponse
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
+from sqlalchemy import desc
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_current_user, get_db
+from app.models.invoice import Invoice
 from app.models.user import User
-from app.models.invoice import Invoice, InvoiceLineItem
 
 router = APIRouter(prefix="/reports", tags=["Reports & Analytics"])
 
-def apply_date_filter(query, date_range: str):
-    """Filters invoices by date_range string if invoice_date is available."""
+
+def _parse_invoice_date(raw_date: Optional[str], fallback: Optional[datetime] = None) -> Optional[datetime]:
+    """Parses ISO (YYYY-MM-DD) or regional (DD/MM/YYYY, DD/MM/YY, DD-MMM-YYYY) invoice dates."""
+    if raw_date:
+        text = str(raw_date).strip()
+        if text:
+            # Prefer ISO YYYY-MM-DD directly first
+            for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%d/%m/%Y", "%d-%m-%Y", "%d/%m/%y", "%d-%m-%y"):
+                try:
+                    return datetime.strptime(text[:10], fmt)
+                except ValueError:
+                    pass
+            try:
+                return dateutil_parser.parse(text, dayfirst=True)
+            except Exception:
+                pass
+    return fallback
+
+
+def _filter_invoices_by_date_range(invoices: List[Invoice], date_range: str) -> List[Invoice]:
+    """Filters invoices cleanly regardless of raw date string format."""
+    if not date_range or date_range == "all":
+        return invoices
+
     now = datetime.now(timezone.utc)
+    filtered: List[Invoice] = []
+
     if date_range == "current_month":
-        month_prefix = now.strftime("%Y-%m")
-        return query.filter(Invoice.invoice_date.startswith(month_prefix))
-    elif date_range == "current_quarter":
-        # Q1: 04-06, Q2: 07-09, Q3: 10-12, Q4: 01-03 for Indian FY
+        for inv in invoices:
+            dt = _parse_invoice_date(inv.invoice_date, inv.created_at)
+            if dt and dt.year == now.year and dt.month == now.month:
+                filtered.append(inv)
+        return filtered
+
+    if date_range == "current_quarter":
         m = now.month
-        year = now.year
-        if m in [1, 2, 3]:
-            prefixes = [f"{year}-01", f"{year}-02", f"{year}-03"]
-        elif m in [4, 5, 6]:
-            prefixes = [f"{year}-04", f"{year}-05", f"{year}-06"]
-        elif m in [7, 8, 9]:
-            prefixes = [f"{year}-07", f"{year}-08", f"{year}-09"]
+        if m in (1, 2, 3):
+            q_months = {1, 2, 3}
+        elif m in (4, 5, 6):
+            q_months = {4, 5, 6}
+        elif m in (7, 8, 9):
+            q_months = {7, 8, 9}
         else:
-            prefixes = [f"{year}-10", f"{year}-11", f"{year}-12"]
-        from sqlalchemy import or_
-        return query.filter(or_(*[Invoice.invoice_date.startswith(p) for p in prefixes]))
-    elif date_range == "current_fy":
-        year = now.year if now.month >= 4 else now.year - 1
-        fy_start = f"{year}-04-01"
-        fy_end = f"{year + 1}-03-31"
-        return query.filter(Invoice.invoice_date >= fy_start, Invoice.invoice_date <= fy_end)
-    return query
+            q_months = {10, 11, 12}
+        for inv in invoices:
+            dt = _parse_invoice_date(inv.invoice_date, inv.created_at)
+            if dt and dt.year == now.year and dt.month in q_months:
+                filtered.append(inv)
+        return filtered
+
+    if date_range == "current_fy":
+        fy_year = now.year if now.month >= 4 else now.year - 1
+        fy_start = datetime(fy_year, 4, 1)
+        fy_end = datetime(fy_year + 1, 3, 31, 23, 59, 59)
+        for inv in invoices:
+            dt = _parse_invoice_date(inv.invoice_date, inv.created_at)
+            if dt:
+                dt_naive = dt.replace(tzinfo=None)
+                if fy_start <= dt_naive <= fy_end:
+                    filtered.append(inv)
+        return filtered
+
+    return invoices
+
 
 @router.get("/summary")
 def get_reports_summary(
@@ -51,20 +91,19 @@ def get_reports_summary(
     current_user: User = Depends(get_current_user),
 ):
     """
-    Balanced financial & management summary:
-    Focuses on total spend, invoices, vendors, discrepancies, statuses,
-    and optional GST breakdown.
+    Balanced financial & management summary driven by live PostgreSQL/SQLite records:
+    total spend, invoices, monthly spending, vendor-wise spending, status counts, and GST breakdown.
     """
     query = db.query(Invoice).filter(Invoice.user_id == current_user.id)
     if not include_demo:
         query = query.filter(Invoice.is_demo == False)
 
-    query = apply_date_filter(query, date_range)
-    invoices: List[Invoice] = query.order_by(desc(Invoice.created_at)).all()
+    all_invoices: List[Invoice] = query.order_by(desc(Invoice.created_at)).all()
+    invoices = _filter_invoices_by_date_range(all_invoices, date_range)
 
     total_invoices = len(invoices)
-    total_spend = sum(float(inv.grand_total or 0.0) for inv in invoices)
-    avg_invoice_value = (total_spend / total_invoices) if total_invoices > 0 else 0.0
+    total_spend = round(sum(float(inv.grand_total or 0.0) for inv in invoices), 2)
+    avg_invoice_value = round((total_spend / total_invoices), 2) if total_invoices > 0 else 0.0
 
     # Vendor spending analysis
     vendor_agg: Dict[str, Dict[str, Any]] = {}
@@ -72,12 +111,27 @@ def get_reports_summary(
         v_name = inv.vendor_name or "Unnamed Vendor"
         if v_name not in vendor_agg:
             vendor_agg[v_name] = {"vendor_name": v_name, "spend": 0.0, "invoice_count": 0}
-        vendor_agg[v_name]["spend"] += float(inv.grand_total or 0.0)
+        vendor_agg[v_name]["spend"] = round(vendor_agg[v_name]["spend"] + float(inv.grand_total or 0.0), 2)
         vendor_agg[v_name]["invoice_count"] += 1
 
     top_vendors = sorted(vendor_agg.values(), key=lambda x: x["spend"], reverse=True)[:8]
 
-    # Status distribution
+    # Monthly spending analysis (chronological YYYY-MM)
+    month_agg: Dict[str, Dict[str, Any]] = {}
+    for inv in invoices:
+        dt = _parse_invoice_date(inv.invoice_date, inv.created_at)
+        if not dt:
+            continue
+        month_key = dt.strftime("%Y-%m")
+        month_label = dt.strftime("%b %Y")
+        if month_key not in month_agg:
+            month_agg[month_key] = {"month": month_key, "label": month_label, "spend": 0.0, "invoice_count": 0}
+        month_agg[month_key]["spend"] = round(month_agg[month_key]["spend"] + float(inv.grand_total or 0.0), 2)
+        month_agg[month_key]["invoice_count"] += 1
+
+    monthly_spending = [month_agg[k] for k in sorted(month_agg.keys())]
+
+    # Independent status distribution
     status_distribution = {
         "consistent": sum(1 for inv in invoices if inv.calculation_status == "MATH_CONSISTENT"),
         "discrepancy": sum(1 for inv in invoices if inv.calculation_status == "MATH_DISCREPANCY"),
@@ -86,18 +140,27 @@ def get_reports_summary(
         "verified": sum(1 for inv in invoices if inv.review_status == "HUMAN_CONFIRMED"),
     }
 
-    # Tax breakdown (optional module)
-    cgst_total = sum(float(inv.cgst_amount or 0.0) for inv in invoices)
-    sgst_total = sum(float(inv.sgst_amount or 0.0) for inv in invoices)
-    igst_total = sum(float(inv.igst_amount or 0.0) for inv in invoices)
-    taxable_base = sum(float(inv.taxable_amount or inv.subtotal or 0.0) for inv in invoices)
-    total_tax = cgst_total + sgst_total + igst_total
+    # Tax breakdown
+    cgst_total = round(sum(float(inv.cgst_amount or 0.0) for inv in invoices), 2)
+    sgst_total = round(sum(float(inv.sgst_amount or 0.0) for inv in invoices), 2)
+    igst_total = round(sum(float(inv.igst_amount or 0.0) for inv in invoices), 2)
+    taxable_base = round(
+        sum(
+            float(inv.taxable_amount)
+            if (inv.taxable_amount is not None and float(inv.taxable_amount) > 0)
+            else float(inv.subtotal or 0.0)
+            for inv in invoices
+        ),
+        2,
+    )
+    total_tax = round(cgst_total + sgst_total + igst_total, 2)
 
     return {
         "total_spend": total_spend,
         "total_invoices": total_invoices,
         "avg_invoice_value": avg_invoice_value,
         "top_vendors": top_vendors,
+        "monthly_spending": monthly_spending,
         "status_distribution": status_distribution,
         "tax_breakdown": {
             "taxable_base": taxable_base,
@@ -107,6 +170,7 @@ def get_reports_summary(
             "total_tax": total_tax,
         },
     }
+
 
 @router.get("/tax-summary")
 def get_tax_summary(
@@ -120,15 +184,36 @@ def get_tax_summary(
         query = query.filter(Invoice.is_demo == False)
 
     invoices = query.all()
-    cgst_tax = sum(float(inv.cgst_amount or 0.0) for inv in invoices)
-    sgst_tax = sum(float(inv.sgst_amount or 0.0) for inv in invoices)
-    igst_tax = sum(float(inv.igst_amount or 0.0) for inv in invoices)
+    cgst_tax = round(sum(float(inv.cgst_amount or 0.0) for inv in invoices), 2)
+    sgst_tax = round(sum(float(inv.sgst_amount or 0.0) for inv in invoices), 2)
+    igst_tax = round(sum(float(inv.igst_amount or 0.0) for inv in invoices), 2)
 
-    cgst_base = sum(float(inv.taxable_amount or 0.0) for inv in invoices if (inv.cgst_amount or 0) > 0)
-    sgst_base = sum(float(inv.taxable_amount or 0.0) for inv in invoices if (inv.sgst_amount or 0) > 0)
-    igst_base = sum(float(inv.taxable_amount or 0.0) for inv in invoices if (inv.igst_amount or 0) > 0)
+    cgst_base = round(
+        sum(
+            float(inv.taxable_amount or inv.subtotal or 0.0)
+            for inv in invoices
+            if (inv.cgst_amount or 0) > 0
+        ),
+        2,
+    )
+    sgst_base = round(
+        sum(
+            float(inv.taxable_amount or inv.subtotal or 0.0)
+            for inv in invoices
+            if (inv.sgst_amount or 0) > 0
+        ),
+        2,
+    )
+    igst_base = round(
+        sum(
+            float(inv.taxable_amount or inv.subtotal or 0.0)
+            for inv in invoices
+            if (inv.igst_amount or 0) > 0
+        ),
+        2,
+    )
 
-    total_tax = cgst_tax + sgst_tax + igst_tax
+    total_tax = round(cgst_tax + sgst_tax + igst_tax, 2)
 
     return {
         "cgst": {"rate": "Variable", "base": cgst_base, "tax": cgst_tax},
@@ -136,6 +221,7 @@ def get_tax_summary(
         "igst": {"rate": "Variable", "base": igst_base, "tax": igst_tax},
         "total_tax": total_tax,
     }
+
 
 @router.get("/export")
 def export_invoices(
@@ -154,20 +240,22 @@ def export_invoices(
     if not include_demo:
         query = query.filter(Invoice.is_demo == False)
 
-    query = apply_date_filter(query, date_range)
-    invoices: List[Invoice] = query.order_by(desc(Invoice.invoice_date)).all()
+    all_invoices: List[Invoice] = query.order_by(desc(Invoice.invoice_date), desc(Invoice.created_at)).all()
+    invoices = _filter_invoices_by_date_range(all_invoices, date_range)
 
     filename_ts = datetime.now().strftime("%Y%m%d_%H%M%S")
 
-    # CSV EXPORT
     if format.lower() == "csv":
         output = io.StringIO()
-        # Add UTF-8 BOM for Excel compatibility with Hindi / Currency symbols
         output.write("\ufeff")
         writer = csv.writer(output)
 
         if report_type == "GST_SUMMARY":
-            writer.writerow(["Invoice Number", "Date", "Vendor Name", "Vendor GSTIN", "Taxable Base (INR)", "CGST (INR)", "SGST (INR)", "IGST (INR)", "Total Tax (INR)", "Grand Total (INR)", "Calculation Status", "Review Status"])
+            writer.writerow([
+                "Invoice Number", "Date", "Vendor Name", "Vendor GSTIN",
+                "Taxable Base (INR)", "CGST (INR)", "SGST (INR)", "IGST (INR)",
+                "Total Tax (INR)", "Grand Total (INR)", "Calculation Status", "Review Status",
+            ])
             for inv in invoices:
                 cgst = float(inv.cgst_amount or 0.0)
                 sgst = float(inv.sgst_amount or 0.0)
@@ -211,8 +299,13 @@ def export_invoices(
                     f"{vdata['spend']:.2f}",
                     f"{vdata['tax']:.2f}",
                 ])
-        else:  # ALL_INVOICES (Default)
-            writer.writerow(["Invoice Number", "Date", "Vendor Name", "Vendor GSTIN", "Subtotal (INR)", "Discount (INR)", "Taxable Value (INR)", "CGST (INR)", "SGST (INR)", "IGST (INR)", "Grand Total (INR)", "Calculation Status", "Review Status", "Is Duplicate", "Is Demo"])
+        else:
+            writer.writerow([
+                "Invoice Number", "Date", "Vendor Name", "Vendor GSTIN",
+                "Subtotal (INR)", "Discount (INR)", "Taxable Value (INR)",
+                "CGST (INR)", "SGST (INR)", "IGST (INR)", "Grand Total (INR)",
+                "Calculation Status", "Review Status", "Is Duplicate", "Is Demo",
+            ])
             for inv in invoices:
                 writer.writerow([
                     inv.invoice_number or "",
@@ -244,25 +337,23 @@ def export_invoices(
     ws_invoices = wb.active
     ws_invoices.title = "Invoices Summary"
 
-    # Styling constants
-    header_fill = PatternFill(start_color="059669", end_color="059669", fill_type="solid")  # Emerald-600
+    header_fill = PatternFill(start_color="059669", end_color="059669", fill_type="solid")
     header_font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
-    bold_font = Font(name="Calibri", size=11, bold=True)
     regular_font = Font(name="Calibri", size=10)
     center_align = Alignment(horizontal="center", vertical="center")
     right_align = Alignment(horizontal="right", vertical="center")
     thin_border = Border(
-        left=Side(style='thin', color='E2E8F0'),
-        right=Side(style='thin', color='E2E8F0'),
-        top=Side(style='thin', color='E2E8F0'),
-        bottom=Side(style='thin', color='E2E8F0')
+        left=Side(style="thin", color="E2E8F0"),
+        right=Side(style="thin", color="E2E8F0"),
+        top=Side(style="thin", color="E2E8F0"),
+        bottom=Side(style="thin", color="E2E8F0"),
     )
 
     headers = [
         "Invoice #", "Date", "Vendor Name", "Vendor GSTIN",
         "Subtotal (₹)", "Discount (₹)", "Taxable Value (₹)",
         "CGST (₹)", "SGST (₹)", "IGST (₹)", "Grand Total (₹)",
-        "Calculations", "Verification Status"
+        "Calculations", "Verification Status",
     ]
 
     ws_invoices.append(headers)
@@ -272,7 +363,6 @@ def export_invoices(
         cell.font = header_font
         cell.alignment = center_align
 
-    # Populate rows
     for row_idx, inv in enumerate(invoices, start=2):
         ws_invoices.append([
             inv.invoice_number or "",
@@ -293,18 +383,15 @@ def export_invoices(
             c = ws_invoices.cell(row=row_idx, column=col_idx)
             c.font = regular_font
             c.border = thin_border
-            # Numeric formatting
             if col_idx in [5, 6, 7, 8, 9, 10, 11]:
-                c.number_format = '₹#,##0.00'
+                c.number_format = "₹#,##0.00"
                 c.alignment = right_align
 
-    # Auto-adjust column widths
     for col in ws_invoices.columns:
-        max_len = max(len(str(cell.value or '')) for cell in col)
+        max_len = max(len(str(cell.value or "")) for cell in col)
         col_letter = get_column_letter(col[0].column)
         ws_invoices.column_dimensions[col_letter].width = max(max_len + 3, 12)
 
-    # Line Items Worksheet
     ws_items = wb.create_sheet(title="Itemized Line Items")
     item_headers = ["Invoice #", "Item Description", "HSN Code", "Qty", "Unit Price (₹)", "Discount (₹)", "Tax Rate (%)", "Line Total (₹)"]
     ws_items.append(item_headers)
@@ -334,11 +421,11 @@ def export_invoices(
                 if col_idx in [4, 5, 6, 7, 8]:
                     c.alignment = right_align
                     if col_idx in [5, 6, 8]:
-                        c.number_format = '₹#,##0.00'
+                        c.number_format = "₹#,##0.00"
             current_item_row += 1
 
     for col in ws_items.columns:
-        max_len = max(len(str(cell.value or '')) for cell in col)
+        max_len = max(len(str(cell.value or "")) for cell in col)
         col_letter = get_column_letter(col[0].column)
         ws_items.column_dimensions[col_letter].width = max(max_len + 3, 12)
 

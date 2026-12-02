@@ -10,7 +10,17 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  BarChart3,
 } from 'lucide-react';
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+} from 'recharts';
 import { reportsApi } from '../services/api';
 import { ReportsSummary } from '../types';
 
@@ -79,9 +89,11 @@ export const ReportsPage: React.FC = () => {
   const totalInvoices = summary?.total_invoices || 0;
   const avgValue = summary?.avg_invoice_value || 0;
   const topVendors = summary?.top_vendors || [];
+  const monthlySpending = summary?.monthly_spending || [];
   const statusDist = summary?.status_distribution || {
     consistent: 0,
     discrepancy: 0,
+    incomplete: 0,
     pending_review: 0,
     verified: 0,
   };
@@ -162,6 +174,43 @@ export const ReportsPage: React.FC = () => {
           </div>
           <div className="text-[11px] text-amber-600/90 mt-1">{t.calculationIssueDetected}</div>
         </div>
+      </div>
+
+      {/* Monthly Spending Chart */}
+      <div className="bg-white rounded-3xl border-2 border-ink shadow-pop p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+            <BarChart3 className="w-4 h-4 text-emerald-600" />
+            <span>Monthly Spending</span>
+          </h3>
+          {isLoading && <span className="text-[11px] text-slate-400">{t.loading}</span>}
+        </div>
+
+        {monthlySpending.length > 0 ? (
+          <div className="h-56 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={monthlySpending} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748b' }} />
+                <YAxis
+                  tick={{ fontSize: 11, fill: '#64748b' }}
+                  tickFormatter={(val) => `₹${Number(val).toLocaleString('en-IN')}`}
+                />
+                <Tooltip
+                  formatter={(value: any) => [
+                    `₹${Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
+                    'Spend',
+                  ]}
+                />
+                <Bar dataKey="spend" fill="#10b981" radius={[8, 8, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        ) : (
+          <div className="py-10 text-center text-xs text-slate-400">
+            {t.noInvoicesFound}
+          </div>
+        )}
       </div>
 
       {/* Top Vendors Spending & Invoice Distribution */}
