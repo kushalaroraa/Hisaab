@@ -5,7 +5,7 @@ import { Sidebar } from './Sidebar';
 import { Navbar } from './Navbar';
 import { LayoutDashboard, ScanLine, Receipt, BarChart3 } from 'lucide-react';
 
-export const AppLayout: React.FC = () => {
+export const AppLayout: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
   const { t } = useLanguage();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -25,7 +25,7 @@ export const AppLayout: React.FC = () => {
         <Navbar onToggleMobileMenu={() => setIsMobileMenuOpen(true)} />
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-5xl w-full mx-auto">
-          <Outlet />
+          {children ?? <Outlet />}
         </main>
       </div>
 

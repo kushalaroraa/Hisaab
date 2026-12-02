@@ -11,6 +11,7 @@ import { ReportsPage } from './pages/ReportsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
+import { LandingPage } from './pages/LandingPage';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated, isLoading } = useAuth();
@@ -30,6 +31,20 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
   return <>{children}</>;
 };
 
+// "/" is the public landing page for visitors and the dashboard for signed-in users
+const HomeRoute: React.FC = () => {
+  const { isAuthenticated, isLoading } = useAuth();
+  if (isLoading) {
+    return <div className="min-h-screen flex items-center justify-center text-slate-500 text-sm">Loading Hisaab...</div>;
+  }
+  if (!isAuthenticated) return <LandingPage />;
+  return (
+    <AppLayout>
+      <DashboardPage />
+    </AppLayout>
+  );
+};
+
 export const App: React.FC = () => {
   return (
     <LanguageProvider>
@@ -39,6 +54,7 @@ export const App: React.FC = () => {
             {/* Public Authentication routes */}
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route path="/" element={<HomeRoute />} />
 
             {/* Protected Application routes wrapped in AppLayout */}
             <Route
@@ -48,7 +64,6 @@ export const App: React.FC = () => {
                 </ProtectedRoute>
               }
             >
-              <Route path="/" element={<DashboardPage />} />
               <Route path="/invoices" element={<InvoicesListPage />} />
               <Route path="/upload" element={<UploadPage />} />
               <Route path="/invoices/:id/verify" element={<VerificationPage />} />
